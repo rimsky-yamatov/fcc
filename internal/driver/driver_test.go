@@ -28,7 +28,7 @@ func linuxOnly(t *testing.T) {
 
 func TestRunPrograms(t *testing.T) {
 	linuxOnly(t)
-	for _, name := range []string{"hello", "features"} {
+	for _, name := range []string{"hello", "features", "algo"} {
 		exe := build(t, filepath.Join("..", "..", "tests", name+".c"), Config{OS: "linux"})
 		want, err := os.ReadFile(filepath.Join("..", "..", "tests", name+".expected"))
 		if err != nil {
