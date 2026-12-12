@@ -1,6 +1,7 @@
 package parse
 
 import (
+	"github.com/rimsky-yamatov/fcc/internal/ast"
 	"github.com/rimsky-yamatov/fcc/internal/lex"
 	"github.com/rimsky-yamatov/fcc/internal/types"
 )
@@ -58,7 +59,17 @@ func (p *parser) recordSpec() *types.Type {
 		for {
 			name, ft := p.declarator(ds.typ)
 			if p.isP(":") {
-				p.fail(p.tok(), "bit-fields are not supported")
+				p.next()
+				at := p.tok()
+				w, ok := ast.EvalInt(p.condExpr())
+				if !ok || w < 0 || !ft.IsInteger() || w > ft.Size()*8 || (w == 0 && name != "") {
+					p.fail(at, "invalid bit-field")
+				}
+				fields = append(fields, &types.Field{Name: name, Type: ft, IsBit: true, BitWidth: int(w)})
+				if !p.accept(",") {
+					break
+				}
+				continue
 			}
 			if ft.Kind == types.Func {
 				p.fail(p.tok(), "field '%s' declared as a function", name)

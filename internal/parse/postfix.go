@@ -53,7 +53,7 @@ func (p *parser) member(e *ast.Expr, at lex.Token) *ast.Expr {
 	if f == nil {
 		p.fail(nt, "no member named '%s'", nt.Text)
 	}
-	return &ast.Expr{Op: ast.EMember, Type: f.Type, L: e, Val: off, Line: nt.Line}
+	return &ast.Expr{Op: ast.EMember, Type: f.Type, L: e, Val: off, BitWidth: f.BitWidth, BitOff: f.BitOff, Line: nt.Line}
 }
 
 func (p *parser) call(callee *ast.Expr, at lex.Token) *ast.Expr {

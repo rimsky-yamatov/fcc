@@ -125,6 +125,9 @@ func (p *parser) recordInit(t *types.Type, braced bool) (*ast.Init, *types.Type)
 		if p.isP("}") {
 			break
 		}
+		for idx < len(t.Fields) && t.Fields[idx].IsBit && t.Fields[idx].Name == "" {
+			idx++
+		}
 		if !braced && idx >= len(t.Fields) {
 			break
 		}
@@ -142,6 +145,9 @@ func (p *parser) recordInit(t *types.Type, braced bool) (*ast.Init, *types.Type)
 			}
 			idx = found
 			p.expect("=")
+		}
+		for idx < len(t.Fields) && t.Fields[idx].IsBit && t.Fields[idx].Name == "" {
+			idx++
 		}
 		if idx >= len(t.Fields) {
 			p.fail(p.tok(), "excess elements in initialiser")

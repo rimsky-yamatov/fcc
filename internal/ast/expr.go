@@ -56,10 +56,13 @@ type Expr struct {
 	C    *Expr
 	Args []*Expr
 
-	Val  int64  // ENum value, member offset, inc/dec step
-	Str  []byte // EStr contents (without terminator)
-	Sym  *Sym
-	Name string // builtin name
+	Val int64 // ENum value, member offset, inc/dec step
+	// Bit-field access: width in bits (0 for ordinary members) and bit offset.
+	BitWidth int
+	BitOff   int
+	Str      []byte // EStr contents (without terminator)
+	Sym      *Sym
+	Name     string // builtin name
 
 	BinOp ExprOp      // operator of EOpAssign
 	CT    *types.Type // computation type of EOpAssign

@@ -93,6 +93,9 @@ func (p *parser) unary() *ast.Expr {
 		if !e.IsLvalue() && e.Type.Kind != types.Func {
 			p.fail(t, "lvalue required as unary '&' operand")
 		}
+		if e.Op == ast.EMember && e.BitWidth > 0 {
+			p.fail(t, "cannot take the address of a bit-field")
+		}
 		return &ast.Expr{Op: ast.EAddr, Type: types.PtrTo(e.Type), L: e, Line: t.Line}
 	case "++", "--":
 		p.next()

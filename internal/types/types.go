@@ -29,6 +29,7 @@ type Field struct {
 
 	// Bit-fields: width in bits (0 for ordinary members) and the position
 	// of the lowest bit inside the storage unit at Off.
+	IsBit    bool
 	BitWidth int
 	BitOff   int
 }

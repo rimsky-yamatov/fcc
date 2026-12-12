@@ -7,7 +7,7 @@ func (t *Type) Layout() {
 	for _, f := range t.Fields {
 		a := f.Type.Align()
 		sz := f.Type.Size()
-		if f.BitWidth > 0 || (f.BitWidth == 0 && f.Name == "" && f.Type.IsInteger() && f.Type.Size() > 0 && isBitfieldPad(f)) {
+		if f.IsBit {
 			unit := sz * 8
 			w := int64(f.BitWidth)
 			if t.Kind == Union {
@@ -59,8 +59,6 @@ func (t *Type) Layout() {
 	t.size = AlignUp(size, align)
 	t.Complete = true
 }
-
-func isBitfieldPad(f *Field) bool { return false }
 
 // FindField looks up a member by name, searching anonymous struct and union
 // members. It returns the field and its offset relative to t.
