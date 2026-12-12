@@ -42,6 +42,12 @@ func b2i(b bool) int64 {
 
 // EvalInt folds an integer constant expression.
 func EvalInt(e *Expr) (int64, bool) {
+	if e.Type != nil && e.Type.IsFloat() && e.Op != ENum {
+		return 0, false
+	}
+	if e.L != nil && e.L.Type != nil && e.L.Type.IsFloat() && e.Op != ECast {
+		return 0, false
+	}
 	switch e.Op {
 	case ENum:
 		return e.Val, true
@@ -58,6 +64,9 @@ func EvalInt(e *Expr) (int64, bool) {
 		}
 		return b2i(v == 0), true
 	case ECast:
+		if e.L.Type.IsFloat() {
+			return 0, false
+		}
 		v, ok := EvalInt(e.L)
 		if !ok || !e.Type.IsInteger() {
 			return 0, false
