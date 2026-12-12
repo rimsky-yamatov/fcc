@@ -37,7 +37,22 @@ func (f *fgen) incDec(e *ast.Expr) ir.Val {
 	if e.Op == ast.EPreDec || e.Op == ast.EPostDec {
 		op = ir.OpSub
 	}
-	nv := f.norm(f.bin(op, old, ir.I(e.Val)), e.Type)
+	var nv ir.Val
+	if e.Type.IsFloat() {
+		one := int64(0x3FF0000000000000)
+		if e.Type.Kind == types.Float {
+			one = 0x3F800000
+		}
+		fop := ir.OpFAdd
+		if op == ir.OpSub {
+			fop = ir.OpFSub
+		}
+		d := f.reg()
+		f.emit(ir.Instr{Op: fop, Dst: d, A: old, B: ir.I(one), Size: e.Type.Size()})
+		nv = ir.R(d)
+	} else {
+		nv = f.norm(f.bin(op, old, ir.I(e.Val)), e.Type)
+	}
 	if e.Type.Kind == types.Bool {
 		nv = f.bin(ir.OpNe, nv, ir.I(0))
 	}

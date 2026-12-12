@@ -22,6 +22,11 @@ func (f *fgen) expr(e *ast.Expr) ir.Val {
 	case ast.ECompound:
 		return f.load(f.addr(e), e.Type)
 	case ast.ENeg:
+		if e.Type.IsFloat() {
+			d := f.reg()
+			f.emit(ir.Instr{Op: ir.OpFNeg, Dst: d, A: f.expr(e.L), Size: e.Type.Size()})
+			return ir.R(d)
+		}
 		return f.norm(f.un(ir.OpNeg, f.expr(e.L)), e.Type)
 	case ast.ENot:
 		return f.norm(f.un(ir.OpNot, f.expr(e.L)), e.Type)
@@ -79,6 +84,12 @@ func (f *fgen) globalAddr(sym string, off int64) ir.Val {
 }
 
 func (f *fgen) arith(op ast.ExprOp, l, r ir.Val, t *types.Type) ir.Val {
+	if t.IsFloat() {
+		fop := map[ast.ExprOp]ir.Op{ast.EAdd: ir.OpFAdd, ast.ESub: ir.OpFSub, ast.EMul: ir.OpFMul, ast.EDiv: ir.OpFDiv}[op]
+		d := f.reg()
+		f.emit(ir.Instr{Op: fop, Dst: d, A: l, B: r, Size: t.Size()})
+		return ir.R(d)
+	}
 	uns := t.Unsigned
 	switch op {
 	case ast.EAdd:
@@ -115,6 +126,12 @@ func (f *fgen) arith(op ast.ExprOp, l, r ir.Val, t *types.Type) ir.Val {
 }
 
 func (f *fgen) compare(op ast.ExprOp, l, r ir.Val, t *types.Type) ir.Val {
+	if t.IsFloat() {
+		fop := map[ast.ExprOp]ir.Op{ast.EEq: ir.OpFEq, ast.ENe: ir.OpFNe, ast.ELt: ir.OpFLt, ast.ELe: ir.OpFLe}[op]
+		d := f.reg()
+		f.emit(ir.Instr{Op: fop, Dst: d, A: l, B: r, Size: t.Size()})
+		return ir.R(d)
+	}
 	uns := t.Unsigned || t.IsPtr()
 	switch op {
 	case ast.EEq:

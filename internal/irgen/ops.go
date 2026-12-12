@@ -65,6 +65,9 @@ func (f *fgen) norm(v ir.Val, t *types.Type) ir.Val {
 
 // cast converts v from type from to type to.
 func (f *fgen) cast(v ir.Val, from, to *types.Type) ir.Val {
+	if from.IsFloat() || to.IsFloat() {
+		return f.castFloat(v, from, to)
+	}
 	switch {
 	case to.Kind == types.Void:
 		return v
@@ -113,4 +116,29 @@ func (f *fgen) copyMem(dst, src ir.Val, size int64) {
 
 func (f *fgen) zeroMem(dst ir.Val, size int64) {
 	f.emit(ir.Instr{Op: ir.OpZero, A: dst, Size: size})
+}
+
+func (f *fgen) castFloat(v ir.Val, from, to *types.Type) ir.Val {
+	switch {
+	case to.Kind == types.Void:
+		return v
+	case from.IsFloat() && to.IsFloat():
+		if from.Kind == to.Kind {
+			return v
+		}
+		d := f.reg()
+		f.emit(ir.Instr{Op: ir.OpCvtFF, Dst: d, A: v, Size: to.Size()})
+		return ir.R(d)
+	case to.Kind == types.Bool:
+		d := f.reg()
+		f.emit(ir.Instr{Op: ir.OpFNe, Dst: d, A: v, B: ir.I(0), Size: from.Size()})
+		return ir.R(d)
+	case to.IsFloat():
+		d := f.reg()
+		f.emit(ir.Instr{Op: ir.OpCvtIF, Dst: d, A: v, Size: to.Size(), Signed: !(from.Unsigned && from.Size() == 8)})
+		return ir.R(d)
+	}
+	d := f.reg()
+	f.emit(ir.Instr{Op: ir.OpCvtFI, Dst: d, A: v, Size: from.Size(), Signed: !(to.Unsigned && to.Size() == 8)})
+	return f.norm(ir.R(d), to)
 }
