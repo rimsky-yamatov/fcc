@@ -183,3 +183,151 @@ double pow(double x, double y)
 		return y > 0 ? 0.0 : HUGE_VAL;
 	return exp(y * log(x));
 }
+
+#define PIO2_HI 1.57079632673412561417
+#define PIO2_LO 6.07710050650619224932e-11
+
+static double sin_poly(double r)
+{
+	double r2 = r * r, term = r, sum = r;
+	int i;
+	for (i = 1; i < 12; i++) {
+		term = -term * r2 / ((2 * i) * (2 * i + 1));
+		sum += term;
+	}
+	return sum;
+}
+
+static double cos_poly(double r)
+{
+	double r2 = r * r, term = 1.0, sum = 1.0;
+	int i;
+	for (i = 1; i < 12; i++) {
+		term = -term * r2 / ((2 * i - 1) * (2 * i));
+		sum += term;
+	}
+	return sum;
+}
+
+static double reduce(double x, int *quadrant)
+{
+	double k = round(x / PIO2_HI);
+	*quadrant = (int)((long)k & 3);
+	return (x - k * PIO2_HI) - k * PIO2_LO;
+}
+
+double sin(double x)
+{
+	int q;
+	double r;
+	if (is_nan(x) || is_inf(x))
+		return NAN;
+	r = reduce(x, &q);
+	switch (q) {
+	case 0: return sin_poly(r);
+	case 1: return cos_poly(r);
+	case 2: return -sin_poly(r);
+	}
+	return -cos_poly(r);
+}
+
+double cos(double x)
+{
+	int q;
+	double r;
+	if (is_nan(x) || is_inf(x))
+		return NAN;
+	r = reduce(x, &q);
+	switch (q) {
+	case 0: return cos_poly(r);
+	case 1: return -sin_poly(r);
+	case 2: return -cos_poly(r);
+	}
+	return sin_poly(r);
+}
+
+double tan(double x) { return sin(x) / cos(x); }
+
+double atan(double x)
+{
+	double r2, term, sum;
+	int i, inv = 0, shift = 0;
+	double neg = 1.0;
+	if (is_nan(x))
+		return x;
+	if (x < 0) {
+		neg = -1.0;
+		x = -x;
+	}
+	if (x > 1.0) {
+		x = 1.0 / x;
+		inv = 1;
+	}
+	if (x > 0.4142135623730950) {
+		x = (x - 1.0) / (x + 1.0);
+		shift = 1;
+	}
+	r2 = x * x;
+	term = x;
+	sum = 0;
+	for (i = 1; i < 60; i += 2) {
+		sum += term / i;
+		term = -term * r2;
+	}
+	if (shift)
+		sum += M_PI_4;
+	if (inv)
+		sum = M_PI_2 - sum;
+	return neg * sum;
+}
+
+double atan2(double y, double x)
+{
+	if (is_nan(x) || is_nan(y))
+		return NAN;
+	if (x > 0)
+		return atan(y / x);
+	if (x < 0)
+		return y >= 0 ? atan(y / x) + M_PI : atan(y / x) - M_PI;
+	if (y > 0)
+		return M_PI_2;
+	if (y < 0)
+		return -M_PI_2;
+	return 0.0;
+}
+
+double asin(double x)
+{
+	if (x > 1 || x < -1)
+		return NAN;
+	return atan2(x, sqrt(1 - x * x));
+}
+
+double acos(double x)
+{
+	if (x > 1 || x < -1)
+		return NAN;
+	return M_PI_2 - asin(x);
+}
+
+double sinh(double x) { return (exp(x) - exp(-x)) / 2; }
+double cosh(double x) { return (exp(x) + exp(-x)) / 2; }
+
+double tanh(double x)
+{
+	double e;
+	if (x > 20)
+		return 1.0;
+	if (x < -20)
+		return -1.0;
+	e = exp(2 * x);
+	return (e - 1) / (e + 1);
+}
+
+float fabsf(float x) { return (float)fabs(x); }
+float sqrtf(float x) { return (float)sqrt(x); }
+float floorf(float x) { return (float)floor(x); }
+float ceilf(float x) { return (float)ceil(x); }
+float sinf(float x) { return (float)sin(x); }
+float cosf(float x) { return (float)cos(x); }
+float powf(float x, float y) { return (float)pow(x, y); }
