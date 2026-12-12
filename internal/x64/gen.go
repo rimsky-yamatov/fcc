@@ -22,7 +22,7 @@ func Generate(mod *ir.Module, opt Options) (*link.Image, error) {
 	if !opt.Freestanding {
 		c.emitEntry()
 	}
-	for _, f := range mod.Funcs {
+	for _, f := range c.emitOrder() {
 		if err := c.emitFunc(f); err != nil {
 			return nil, fmt.Errorf("%s: %w", f.Name, err)
 		}
@@ -57,4 +57,28 @@ func (c *cg) collectImports() {
 			c.img.Imports = append(c.img.Imports, link.Import{DLL: c.mod.Imports[name], Name: name})
 		}
 	}
+}
+
+// emitOrder returns the functions in emission order. In freestanding mode
+// the entry function comes first so that a flat binary starts with it.
+func (c *cg) emitOrder() []*ir.Func {
+	if !c.opt.Freestanding {
+		return c.mod.Funcs
+	}
+	entry := c.opt.Entry
+	if entry == "" {
+		entry = "_start"
+	}
+	out := make([]*ir.Func, 0, len(c.mod.Funcs))
+	for _, f := range c.mod.Funcs {
+		if f.Name == entry {
+			out = append(out, f)
+		}
+	}
+	for _, f := range c.mod.Funcs {
+		if f.Name != entry {
+			out = append(out, f)
+		}
+	}
+	return out
 }
