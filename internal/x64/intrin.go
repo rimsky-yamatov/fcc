@@ -43,6 +43,12 @@ func (fc *fn) intrinsic(in *ir.Instr) error {
 		a.b(0xFB)
 	case "trap":
 		a.b(0x0F, 0x0B)
+	case "sqrt":
+		fc.load(rax, in.Args[0].V)
+		fc.toXmm(0, rax, 8)
+		a.b(0xF2, 0x0F, 0x51, 0xC0) // sqrtsd xmm0, xmm0
+		fc.fromXmm0(8)
+		fc.store(in.Dst, rax)
 	case "setsp":
 		fc.load(rax, in.Args[0].V)
 		a.b(0x48, 0x89, 0xC4) // mov rsp, rax

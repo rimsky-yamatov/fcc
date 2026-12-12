@@ -156,6 +156,8 @@ func (fc *fn) instr(in *ir.Instr) error {
 		fc.syscall(in)
 	case ir.OpIntrin:
 		return fc.intrinsic(in)
+	case ir.OpFAdd, ir.OpFSub, ir.OpFMul, ir.OpFDiv, ir.OpFNeg, ir.OpFEq, ir.OpFNe, ir.OpFLt, ir.OpFLe, ir.OpCvtIF, ir.OpCvtFI, ir.OpCvtFF:
+		fc.floatInstr(in)
 	}
 	return nil
 }
