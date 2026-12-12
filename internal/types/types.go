@@ -17,6 +17,8 @@ const (
 	Func
 	Struct
 	Union
+	Float
+	Double
 )
 
 // Field is a member of a struct or union.
@@ -56,6 +58,8 @@ var (
 	UIntT   = &Type{Kind: Int, Unsigned: true}
 	LongT   = &Type{Kind: Long}
 	ULongT  = &Type{Kind: Long, Unsigned: true}
+	FloatT  = &Type{Kind: Float}
+	DoubleT = &Type{Kind: Double}
 )
 
 // PtrTo returns a pointer to t.

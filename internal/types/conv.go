@@ -11,6 +11,12 @@ func Promote(t *Type) *Type {
 // Common returns the type of an arithmetic operation on a and b after the
 // usual arithmetic conversions.
 func Common(a, b *Type) *Type {
+	if a.IsFloat() || b.IsFloat() {
+		if a.Kind == Double || b.Kind == Double {
+			return DoubleT
+		}
+		return FloatT
+	}
 	a, b = Promote(a), Promote(b)
 	if a.Kind == b.Kind {
 		if a.Unsigned || !b.Unsigned {

@@ -3,11 +3,17 @@ package types
 // IsInteger reports whether t is an integer type (including _Bool and char).
 func (t *Type) IsInteger() bool { return t.Kind >= Bool && t.Kind <= Long }
 
+// IsFloat reports whether t is a floating-point type.
+func (t *Type) IsFloat() bool { return t.Kind == Float || t.Kind == Double }
+
+// IsArith reports whether t is an integer or floating-point type.
+func (t *Type) IsArith() bool { return t.IsInteger() || t.IsFloat() }
+
 // IsPtr reports whether t is a pointer type.
 func (t *Type) IsPtr() bool { return t.Kind == Ptr }
 
 // IsScalar reports whether t is an integer or pointer type.
-func (t *Type) IsScalar() bool { return t.IsInteger() || t.Kind == Ptr }
+func (t *Type) IsScalar() bool { return t.IsInteger() || t.IsFloat() || t.Kind == Ptr }
 
 // IsAggregate reports whether values of t live in memory (struct, union, array).
 func (t *Type) IsAggregate() bool {
@@ -27,9 +33,9 @@ func (t *Type) Size() int64 {
 		return 1
 	case Short:
 		return 2
-	case Int:
+	case Int, Float:
 		return 4
-	case Long, Ptr:
+	case Long, Ptr, Double:
 		return 8
 	case Array:
 		if t.Len < 0 {
