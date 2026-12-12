@@ -118,3 +118,38 @@ void *realloc(void *p, size_t n)
 	free(p);
 	return q;
 }
+
+/* ---- process termination ---- */
+
+void (*__fcc_exit_hook)(void);
+
+static void (*exit_handlers[32])(void);
+static int nhandlers;
+
+int atexit(void (*fn)(void))
+{
+	if (nhandlers >= 32)
+		return -1;
+	exit_handlers[nhandlers++] = fn;
+	return 0;
+}
+
+void exit(int status)
+{
+	while (nhandlers > 0)
+		exit_handlers[--nhandlers]();
+	if (__fcc_exit_hook)
+		__fcc_exit_hook();
+	fcc_sys_exit(status);
+}
+
+void abort(void)
+{
+	fcc_sys_exit(134);
+}
+
+char *getenv(const char *name)
+{
+	(void)name;
+	return 0;
+}
