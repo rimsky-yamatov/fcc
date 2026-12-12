@@ -26,6 +26,11 @@ type Field struct {
 	Name string
 	Type *Type
 	Off  int64
+
+	// Bit-fields: width in bits (0 for ordinary members) and the position
+	// of the lowest bit inside the storage unit at Off.
+	BitWidth int
+	BitOff   int
 }
 
 // Type is a C type.
