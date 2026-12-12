@@ -193,3 +193,39 @@ size_t fread(void *p, size_t size, size_t n, FILE *f)
 
 int feof(FILE *f) { return f->eof; }
 int ferror(FILE *f) { return f->err; }
+
+FILE *fopen(const char *path, const char *mode)
+{
+	int m = 0;
+	int i;
+	long fd;
+	init_streams();
+	if (mode[0] == 'w')
+		m = 1;
+	else if (mode[0] == 'a')
+		m = 2;
+	else if (mode[0] != 'r')
+		return 0;
+	for (i = 3; i < MAX_FILES; i++) {
+		if (!files[i].used)
+			break;
+	}
+	if (i == MAX_FILES)
+		return 0;
+	fd = fcc_sys_open(path, m);
+	if (fd < 0)
+		return 0;
+	memset(&files[i], 0, sizeof(files[i]));
+	files[i].used = 1;
+	files[i].fd = fd;
+	return &files[i];
+}
+
+int fclose(FILE *f)
+{
+	int r = flush_one(f);
+	if (f->fd > 2 && fcc_sys_close(f->fd) != 0)
+		r = EOF;
+	f->used = 0;
+	return r;
+}
