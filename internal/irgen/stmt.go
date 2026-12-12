@@ -104,6 +104,10 @@ func (f *fgen) loopBody(body *ast.Stmt, brk, cont int) {
 
 func (f *fgen) decl(s *ast.Stmt) {
 	sym := s.Sym
+	if sym.VLAPtr != nil {
+		f.vla(s)
+		return
+	}
 	if sym.Slot == 0 {
 		sym.Slot = f.slot(sym.Type.Size(), sym.Type.Align())
 	}
@@ -149,4 +153,19 @@ func (f *fgen) switchStmt(s *ast.Stmt) {
 	f.stmt(s.Body)
 	f.brk = f.brk[:len(f.brk)-1]
 	f.place(end)
+}
+
+// vla allocates the storage of a variable length array.
+func (f *fgen) vla(s *ast.Stmt) {
+	sym := s.Sym
+	if sym.VLAPtr.Slot == 0 {
+		sym.VLAPtr.Slot = f.slot(8, 8)
+		sym.VLALen.Slot = f.slot(8, 8)
+	}
+	n := f.expr(s.E)
+	f.store(f.slotAddr(sym.VLALen.Slot, 0), n, types.LongT)
+	size := f.bin(ir.OpMul, n, ir.I(sym.Type.Elem.Size()))
+	p := f.reg()
+	f.emit(ir.Instr{Op: ir.OpAlloca, Dst: p, A: size})
+	f.store(f.slotAddr(sym.VLAPtr.Slot, 0), ir.R(p), types.LongT)
 }

@@ -71,6 +71,7 @@ func (p *parser) recordSpec() *types.Type {
 				}
 				continue
 			}
+			p.noVLA(ft, p.tok())
 			if ft.Kind == types.Func {
 				p.fail(p.tok(), "field '%s' declared as a function", name)
 			}

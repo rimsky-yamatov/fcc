@@ -116,7 +116,15 @@ func (p *parser) sizeofExpr() *ast.Expr {
 		ty = p.typeName()
 		p.expect(")")
 	} else {
-		ty = p.unary().Type
+		e := p.unary()
+		if e.Op == ast.ESym && e.Sym.VLALen != nil {
+			n := &ast.Expr{Op: ast.ESym, Type: types.LongT, Sym: e.Sym.VLALen, Line: t.Line}
+			return p.conv(&ast.Expr{Op: ast.EMul, Type: types.LongT, L: n, R: p.num(e.Type.Elem.Size(), types.LongT), Line: t.Line}, types.ULongT)
+		}
+		ty = e.Type
+	}
+	if ty.Kind == types.Array && ty.Len == types.DynLen {
+		p.fail(t, "sizeof of a variable length array type is only supported on the variable itself")
 	}
 	if ty.IsRecord() && !ty.Complete || ty.Kind == types.Array && ty.Len < 0 {
 		p.fail(t, "invalid application of 'sizeof' to an incomplete type")

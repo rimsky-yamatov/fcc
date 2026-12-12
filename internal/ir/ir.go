@@ -73,6 +73,7 @@ const (
 	OpCvtIF
 	OpCvtFI
 	OpCvtFF
+	OpAlloca
 )
 
 // Arg is a call argument. Size is zero for an 8-byte scalar slot, otherwise

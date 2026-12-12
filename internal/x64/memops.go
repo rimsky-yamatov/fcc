@@ -60,3 +60,21 @@ func (fc *fn) globalAddr(in *ir.Instr) {
 	}
 	fc.store(in.Dst, rax)
 }
+
+// alloca reserves in.A bytes (rounded up to 16) on the stack, touching every
+// page on the way so that guard pages are hit in order.
+func (fc *fn) alloca(in *ir.Instr) {
+	a := &fc.c.a
+	fc.load(rax, in.A)
+	a.b(0x48, 0x83, 0xC0, 0x0F)                   // add rax, 15
+	a.b(0x48, 0x83, 0xE0, 0xF0)                   // and rax, -16
+	a.b(0x48, 0x3D, 0x00, 0x10, 0x00, 0x00)       // loop: cmp rax, 4096
+	a.b(0x72, 0x12)                               // jb done
+	a.b(0x48, 0x81, 0xEC, 0x00, 0x10, 0x00, 0x00) // sub rsp, 4096
+	a.b(0x85, 0x24, 0x24)                         // test [rsp], esp
+	a.b(0x48, 0x2D, 0x00, 0x10, 0x00, 0x00)       // sub rax, 4096
+	a.b(0xEB, 0xE6)                               // jmp loop
+	a.b(0x48, 0x29, 0xC4)                         // done: sub rsp, rax
+	a.b(0x48, 0x89, 0xE0)                         // mov rax, rsp
+	fc.store(in.Dst, rax)
+}

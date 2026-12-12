@@ -32,6 +32,10 @@ type Sym struct {
 	ParamOff int64 // offset inside the incoming argument area
 	Slot     int   // frame slot assigned during IR generation (1-based)
 
+	// Variable length arrays: hidden locals holding the base pointer and
+	// the element count.
+	VLAPtr, VLALen *Sym
+
 	EnumVal int64
 	Init    *Init
 }

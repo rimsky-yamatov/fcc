@@ -35,6 +35,9 @@ type parser struct {
 	fn     *funcCtx
 	id     int
 	nlocal int
+	// vlaLen is the length expression of a variable length array that
+	// the declarator being parsed introduced.
+	vlaLen *ast.Expr
 }
 
 // Parse builds the syntax tree for the tokens of one translation unit.

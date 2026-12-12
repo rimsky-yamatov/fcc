@@ -150,6 +150,8 @@ func (fc *fn) instr(in *ir.Instr) error {
 		a.b(0x31, 0xC0) // xor eax, eax
 		a.movRegImm(rcx, in.Size)
 		a.b(0xF3, 0xAA) // rep stosb
+	case ir.OpAlloca:
+		fc.alloca(in)
 	case ir.OpCall:
 		return fc.call(in)
 	case ir.OpSyscall:

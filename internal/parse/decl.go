@@ -25,6 +25,7 @@ func (p *parser) externalDecl() {
 		}
 		switch {
 		case ds.typedef:
+			p.noVLA(typ, at)
 			p.cur().syms[name] = &ast.Sym{Name: name, Kind: ast.SymTypedef, Type: typ}
 		case typ.Kind == types.Func:
 			if p.isP("{") {
@@ -158,10 +159,12 @@ func (p *parser) localDecl() []*ast.Stmt {
 		}
 		switch {
 		case ds.typedef:
+			p.noVLA(typ, at)
 			p.cur().syms[name] = &ast.Sym{Name: name, Kind: ast.SymTypedef, Type: typ}
 		case typ.Kind == types.Func:
 			p.declareFunc(name, typ, ds)
 		case ds.static:
+			p.noVLA(typ, at)
 			p.globalVar(name, typ, ds, true)
 		case ds.extern:
 			if old, ok := p.scopes[0].syms[name]; ok && old.Kind == ast.SymGlobal {
@@ -182,6 +185,10 @@ func (p *parser) localDecl() []*ast.Stmt {
 }
 
 func (p *parser) localVar(name string, typ *types.Type, line int) *ast.Stmt {
+	if typ.Kind == types.Array && typ.Len == types.DynLen {
+		return p.vlaVar(name, typ, line)
+	}
+	p.noVLA(typ, p.tok())
 	s := &ast.Sym{Name: name, Kind: ast.SymLocal, Type: typ}
 	p.cur().syms[name] = s
 	st := &ast.Stmt{Kind: ast.SDecl, Sym: s, Line: line}
@@ -198,4 +205,22 @@ func (p *parser) localVar(name string, typ *types.Type, line int) *ast.Stmt {
 		p.fail(p.tok(), "variable '%s' declared void", name)
 	}
 	return st
+}
+
+// vlaVar declares a variable length array. Its storage is allocated on the
+// stack when the declaration executes and lives until the function returns.
+func (p *parser) vlaVar(name string, typ *types.Type, line int) *ast.Stmt {
+	if p.isP("=") {
+		p.fail(p.tok(), "variable length arrays cannot be initialised")
+	}
+	if typ.Elem.Kind == types.Array && typ.Elem.Len == types.DynLen {
+		p.fail(p.tok(), "only the outermost dimension may vary")
+	}
+	s := &ast.Sym{Name: name, Kind: ast.SymLocal, Type: typ}
+	s.VLAPtr = &ast.Sym{Name: name + ".vla", Kind: ast.SymLocal, Type: types.PtrTo(types.CharT)}
+	s.VLALen = &ast.Sym{Name: name + ".len", Kind: ast.SymLocal, Type: types.LongT}
+	p.cur().syms[name] = s
+	n := p.vlaLen
+	p.vlaLen = nil
+	return &ast.Stmt{Kind: ast.SDecl, Sym: s, E: n, Line: line}
 }

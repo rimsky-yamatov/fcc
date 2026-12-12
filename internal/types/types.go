@@ -68,6 +68,9 @@ var (
 	DoubleT = &Type{Kind: Double}
 )
 
+// DynLen is the Len of a variable length array.
+const DynLen = -3
+
 // PtrTo returns a pointer to t.
 func PtrTo(t *Type) *Type { return &Type{Kind: Ptr, Elem: t} }
 

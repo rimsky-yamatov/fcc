@@ -16,7 +16,7 @@ var opNames = map[Op]string{
 	OpCopy: "copy", OpZero: "zero", OpSyscall: "syscall", OpIntrin: "intrin",
 	OpFAdd: "fadd", OpFSub: "fsub", OpFMul: "fmul", OpFDiv: "fdiv", OpFNeg: "fneg",
 	OpFEq: "feq", OpFNe: "fne", OpFLt: "flt", OpFLe: "fle",
-	OpCvtIF: "cvtif", OpCvtFI: "cvtfi", OpCvtFF: "cvtff",
+	OpCvtIF: "cvtif", OpCvtFI: "cvtfi", OpCvtFF: "cvtff", OpAlloca: "alloca",
 }
 
 func (v Val) String() string {

@@ -3,6 +3,7 @@ package irgen
 import (
 	"github.com/rimsky-yamatov/fcc/internal/ast"
 	"github.com/rimsky-yamatov/fcc/internal/ir"
+	"github.com/rimsky-yamatov/fcc/internal/types"
 )
 
 // addr returns the address of the object designated by e.
@@ -12,6 +13,9 @@ func (f *fgen) addr(e *ast.Expr) ir.Val {
 		s := e.Sym
 		switch s.Kind {
 		case ast.SymLocal:
+			if s.VLAPtr != nil {
+				return f.load(f.slotAddr(s.VLAPtr.Slot, 0), types.LongT)
+			}
 			if s.Slot == 0 {
 				f.g.fail(e.Line, "'%s' used before its declaration was generated", s.Name)
 			}

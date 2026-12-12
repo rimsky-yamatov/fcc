@@ -90,10 +90,15 @@ func (p *parser) declaratorSuffix(base *types.Type) *types.Type {
 		if !p.isP("]") {
 			e := p.condExpr()
 			v, ok := ast.EvalInt(e)
-			if !ok || v < 0 {
-				p.fail(p.tok(), "array size is not a non-negative integer constant")
+			switch {
+			case ok && v >= 0:
+				n = v
+			case !ok && p.fn != nil && len(dims) == 0:
+				p.vlaLen = p.conv(e, types.LongT)
+				n = types.DynLen
+			default:
+				p.fail(p.tok(), "array size is not a non-negative integer constant (only the outermost dimension of a local array may vary)")
 			}
-			n = v
 		}
 		p.expect("]")
 		dims = append(dims, n)
@@ -141,4 +146,17 @@ func (p *parser) paramList() ([]*types.Type, []string, bool) {
 	}
 	p.expect(")")
 	return params, names, variadic
+}
+
+// noVLA rejects variable length array types where they are unsupported.
+func (p *parser) noVLA(t *types.Type, at lex.Token) {
+	for t != nil {
+		if t.Kind == types.Array && t.Len == types.DynLen {
+			p.fail(at, "variable length arrays are only supported as local variables")
+		}
+		if t.Kind != types.Array && t.Kind != types.Ptr {
+			return
+		}
+		t = t.Elem
+	}
 }
