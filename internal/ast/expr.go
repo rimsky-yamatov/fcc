@@ -44,6 +44,7 @@ const (
 	EVaStart
 	EVaArg
 	EBuiltin
+	ECompound
 )
 
 // Expr is a typed expression. Implicit conversions are explicit ECast nodes
@@ -71,7 +72,7 @@ func (e *Expr) IsLvalue() bool {
 	switch e.Op {
 	case ESym:
 		return e.Sym.Kind == SymLocal || e.Sym.Kind == SymParam || e.Sym.Kind == SymGlobal
-	case EDeref, EStr:
+	case EDeref, EStr, ECompound:
 		return true
 	case EMember:
 		return e.L.IsLvalue() || e.L.Type.IsRecord()
