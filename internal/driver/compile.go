@@ -13,7 +13,7 @@ import (
 )
 
 // freestandingBodies lists the library modules that need no operating system.
-var freestandingBodies = map[string]bool{"string": true, "ctype": true}
+var freestandingBodies = map[string]bool{"string": true, "ctype": true, "math": true}
 
 type compiler struct {
 	cfg  *Config
