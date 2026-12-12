@@ -15,7 +15,7 @@ func (p *parser) numberConst(t lex.Token) *ast.Expr {
 	lower := strings.ToLower(text)
 	hex := strings.HasPrefix(lower, "0x")
 	if !hex && (strings.ContainsAny(lower, ".") || strings.Contains(lower, "e")) || strings.Contains(lower, "p") && hex {
-		p.fail(t, "floating-point constants are not supported")
+		return p.floatLiteral(t, lower)
 	}
 	digits := strings.TrimRight(lower, "ul")
 	suffix := lower[len(digits):]
@@ -50,4 +50,21 @@ func (p *parser) numberConst(t lex.Token) *ast.Expr {
 		typ = types.ULongT
 	}
 	return &ast.Expr{Op: ast.ENum, Type: typ, Val: int64(v), Line: t.Line}
+}
+
+func (p *parser) floatLiteral(t lex.Token, lower string) *ast.Expr {
+	typ := types.DoubleT
+	body := lower
+	switch {
+	case strings.HasSuffix(body, "f"):
+		typ = types.FloatT
+		body = body[:len(body)-1]
+	case strings.HasSuffix(body, "l"):
+		body = body[:len(body)-1]
+	}
+	f, err := strconv.ParseFloat(body, 64)
+	if err != nil && !strings.Contains(err.Error(), "range") {
+		p.fail(t, "invalid floating constant '%s'", t.Text)
+	}
+	return p.floatConst(f, typ, t.Line)
 }

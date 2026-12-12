@@ -17,7 +17,7 @@ type declSpec struct {
 func (p *parser) declSpecs() declSpec {
 	var ds declSpec
 	var base *types.Type
-	var isChar, isBool, isVoid, sawInt, signed, unsigned, seen bool
+	var isChar, isBool, isVoid, isFloat, isDouble, sawInt, signed, unsigned, seen bool
 	nlong, nshort := 0, 0
 loop:
 	for {
@@ -48,6 +48,10 @@ loop:
 			signed, seen = true, true
 		case "unsigned":
 			unsigned, seen = true, true
+		case "float":
+			isFloat, seen = true, true
+		case "double":
+			isDouble, seen = true, true
 		case "_Bool":
 			isBool, seen = true, true
 		case "struct", "union":
@@ -86,6 +90,10 @@ loop:
 		ds.typ = base
 	case isVoid:
 		ds.typ = types.VoidT
+	case isFloat:
+		ds.typ = types.FloatT
+	case isDouble:
+		ds.typ = types.DoubleT
 	case isBool:
 		ds.typ = types.BoolT
 	case isChar:

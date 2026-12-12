@@ -31,6 +31,12 @@ func (p *parser) opAssign(op ast.ExprOp, l, r *ast.Expr, at lex.Token) *ast.Expr
 	case l.Type.IsPtr() && (op == ast.EAdd || op == ast.ESub) && r.Type.IsInteger():
 		n.CT = l.Type
 		n.R = p.scale(r, p.elemSize(l.Type, at))
+	case l.Type.IsArith() && r.Type.IsArith() && (l.Type.IsFloat() || r.Type.IsFloat()):
+		if op != ast.EAdd && op != ast.ESub && op != ast.EMul && op != ast.EDiv {
+			p.fail(at, "invalid operands to compound assignment (floating point)")
+		}
+		n.CT = types.Common(l.Type, r.Type)
+		n.R = p.conv(r, n.CT)
 	case l.Type.IsInteger() && r.Type.IsInteger():
 		if op == ast.EShl || op == ast.EShr {
 			n.CT = types.Promote(l.Type)
@@ -51,7 +57,7 @@ func (p *parser) incDec(op ast.ExprOp, l *ast.Expr, at lex.Token) *ast.Expr {
 	switch {
 	case l.Type.IsPtr():
 		step = p.elemSize(l.Type, at)
-	case !l.Type.IsInteger():
+	case !l.Type.IsInteger() && !l.Type.IsFloat():
 		p.fail(at, "invalid operand to increment or decrement")
 	}
 	return &ast.Expr{Op: op, Type: l.Type, L: l, Val: step, Line: at.Line}

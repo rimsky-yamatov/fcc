@@ -31,6 +31,9 @@ func (p *parser) binary(op ast.ExprOp, l, r *ast.Expr, at lex.Token) *ast.Expr {
 			return p.pointerAddSub(op, l, r, at)
 		}
 	}
+	if l.Type.IsFloat() || r.Type.IsFloat() {
+		return p.floatBinary(op, l, r, at)
+	}
 	if !l.Type.IsInteger() || !r.Type.IsInteger() {
 		p.fail(at, "invalid operands to binary operator")
 	}
@@ -67,11 +70,28 @@ func (p *parser) compare(op ast.ExprOp, l, r *ast.Expr, at lex.Token) *ast.Expr 
 		}
 		l, r = p.conv(l, types.ULongT), p.conv(r, types.ULongT)
 	} else {
-		if !l.Type.IsInteger() || !r.Type.IsInteger() {
+		if !l.Type.IsArith() || !r.Type.IsArith() {
 			p.fail(at, "invalid operands to comparison")
 		}
 		ct := types.Common(l.Type, r.Type)
 		l, r = p.conv(l, ct), p.conv(r, ct)
 	}
 	return &ast.Expr{Op: op, Type: types.IntT, L: l, R: r, Line: at.Line}
+}
+
+func (p *parser) floatBinary(op ast.ExprOp, l, r *ast.Expr, at lex.Token) *ast.Expr {
+	switch op {
+	case ast.EAdd, ast.ESub, ast.EMul, ast.EDiv:
+	default:
+		p.fail(at, "invalid operands to binary operator (floating point)")
+	}
+	if !l.Type.IsArith() || !r.Type.IsArith() {
+		p.fail(at, "invalid operands to binary operator")
+	}
+	ct := types.Common(l.Type, r.Type)
+	l, r = p.conv(l, ct), p.conv(r, ct)
+	if f := p.foldFloatBinary(op, l, r, ct); f != nil {
+		return f
+	}
+	return &ast.Expr{Op: op, Type: ct, L: l, R: r, Line: at.Line}
 }

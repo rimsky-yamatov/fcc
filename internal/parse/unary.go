@@ -59,6 +59,15 @@ func (p *parser) unary() *ast.Expr {
 	case "+", "-", "~":
 		p.next()
 		e := p.rv(p.castExpr())
+		if e.Type.IsFloat() && t.Text != "~" {
+			if t.Text == "-" {
+				if e.Op == ast.ENum {
+					return p.floatConst(-floatOf(e), e.Type, t.Line)
+				}
+				return &ast.Expr{Op: ast.ENeg, Type: e.Type, L: e, Line: t.Line}
+			}
+			return e
+		}
 		if !e.Type.IsInteger() {
 			p.fail(t, "wrong type argument to unary '%s'", t.Text)
 		}

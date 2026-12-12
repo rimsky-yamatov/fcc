@@ -30,6 +30,10 @@ func (p *parser) scalar(e *ast.Expr, t lex.Token) *ast.Expr {
 	if !e.Type.IsScalar() {
 		p.fail(t, "scalar type expected")
 	}
+	if e.Type.IsFloat() {
+		zero := p.floatConst(0, e.Type, e.Line)
+		return &ast.Expr{Op: ast.ENe, Type: types.IntT, L: e, R: zero, Line: e.Line}
+	}
 	return e
 }
 
@@ -41,6 +45,12 @@ func (p *parser) conv(e *ast.Expr, t *types.Type) *ast.Expr {
 	}
 	if t.Kind == types.Void {
 		return &ast.Expr{Op: ast.ECast, Type: t, L: e, Line: e.Line}
+	}
+	if f := p.foldConv(e, t); f != nil {
+		return f
+	}
+	if (e.Type.IsFloat() && t.IsPtr()) || (t.IsFloat() && e.Type.IsPtr()) {
+		p.fail(lex.Token{Line: e.Line}, "cannot convert between pointer and floating-point types")
 	}
 	if t.IsRecord() || e.Type.IsRecord() {
 		p.fail(lex.Token{File: "", Line: e.Line}, "incompatible types in conversion")
@@ -56,6 +66,9 @@ func (p *parser) promoteArg(e *ast.Expr) *ast.Expr {
 	e = p.rv(e)
 	if e.Type.IsInteger() && e.Type.Kind < types.Int {
 		return p.conv(e, types.IntT)
+	}
+	if e.Type.Kind == types.Float {
+		return p.conv(e, types.DoubleT)
 	}
 	return e
 }
