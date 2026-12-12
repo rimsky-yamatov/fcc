@@ -1,0 +1,201 @@
+package parse
+
+import (
+	"github.com/rimsky-yamatov/fcc/internal/ast"
+	"github.com/rimsky-yamatov/fcc/internal/types"
+)
+
+func (p *parser) externalDecl() {
+	if p.accept(";") {
+		return
+	}
+	if p.isKw("_Static_assert") {
+		p.staticAssert()
+		return
+	}
+	ds := p.declSpecs()
+	if p.accept(";") {
+		return
+	}
+	for {
+		at := p.tok()
+		name, typ := p.declarator(ds.typ)
+		if name == "" {
+			p.fail(at, "expected a declarator name")
+		}
+		switch {
+		case ds.typedef:
+			p.cur().syms[name] = &ast.Sym{Name: name, Kind: ast.SymTypedef, Type: typ}
+		case typ.Kind == types.Func:
+			if p.isP("{") {
+				p.funcDef(name, typ, ds)
+				return
+			}
+			p.declareFunc(name, typ, ds)
+		default:
+			p.globalVar(name, typ, ds, false)
+		}
+		if !p.accept(",") {
+			break
+		}
+	}
+	p.expect(";")
+}
+
+// declareFunc finds or creates the symbol for a function.
+func (p *parser) declareFunc(name string, typ *types.Type, ds declSpec) *ast.Sym {
+	file := p.scopes[0]
+	s, ok := file.syms[name]
+	if ok && s.Kind == ast.SymFunc {
+		if len(s.Type.Params) == 0 && s.Type.Variadic && !typ.Variadic || len(typ.Params) > 0 && len(s.Type.Params) == 0 {
+			s.Type = typ
+		}
+		if ds.dll != "" {
+			s.Import = ds.dll
+		}
+	} else {
+		s = &ast.Sym{Name: name, Kind: ast.SymFunc, Type: typ, Link: name, Static: ds.static, Import: ds.dll}
+		if ds.static {
+			s.Link = p.mangle(name)
+		}
+		file.syms[name] = s
+	}
+	if !p.atFileScope() {
+		p.cur().syms[name] = s
+	}
+	return s
+}
+
+// globalVar declares (and possibly defines) a variable with static storage.
+// local is true for block-scope statics.
+func (p *parser) globalVar(name string, typ *types.Type, ds declSpec, local bool) *ast.Sym {
+	var s *ast.Sym
+	if !local {
+		if old, ok := p.scopes[0].syms[name]; ok && old.Kind == ast.SymGlobal {
+			s = old
+			if s.Type.Kind == types.Array && s.Type.Len < 0 && typ.Kind == types.Array {
+				s.Type = typ
+			}
+		}
+	}
+	if s == nil {
+		s = &ast.Sym{Name: name, Kind: ast.SymGlobal, Type: typ, Link: name, Static: ds.static || local}
+		if s.Static {
+			s.Link = p.mangle(name)
+		}
+		if local {
+			p.cur().syms[name] = s
+		} else {
+			p.scopes[0].syms[name] = s
+		}
+	}
+	hasInit := p.isP("=")
+	if hasInit {
+		p.next()
+		var in *ast.Init
+		in, s.Type = p.parseInit(s.Type)
+		s.Init = in
+	}
+	if (!ds.extern || hasInit) && !s.Defined {
+		if s.Type.IsRecord() && !s.Type.Complete {
+			p.fail(p.tok(), "variable '%s' has incomplete type", name)
+		}
+		s.Defined = true
+		p.unit.Globals = append(p.unit.Globals, s)
+	}
+	return s
+}
+
+func (p *parser) funcDef(name string, typ *types.Type, ds declSpec) {
+	at := p.tok()
+	sym := p.declareFunc(name, typ, ds)
+	sym.Type = typ
+	if sym.Defined {
+		p.fail(at, "redefinition of '%s'", name)
+	}
+	sym.Defined = true
+	fn := &ast.Func{Sym: sym}
+	p.fn = &funcCtx{fn: fn, ret: typ.Elem}
+	p.push()
+	var off int64
+	if typ.Elem.IsRecord() {
+		fn.HasHiddenRet = true
+		off = 8
+	}
+	for i, pt := range typ.Params {
+		pname := ""
+		if i < len(typ.ParamNames) {
+			pname = typ.ParamNames[i]
+		}
+		ps := &ast.Sym{Name: pname, Kind: ast.SymParam, Type: pt, ParamOff: off}
+		off += 8
+		if pt.IsRecord() {
+			off = off - 8 + types.AlignUp(pt.Size(), 8)
+		}
+		fn.Params = append(fn.Params, ps)
+		if pname != "" {
+			p.cur().syms[pname] = ps
+		}
+	}
+	fn.Body = p.blockBody()
+	p.pop()
+	p.fn = nil
+	p.unit.Funcs = append(p.unit.Funcs, fn)
+}
+
+// localDecl parses a block-scope declaration.
+func (p *parser) localDecl() []*ast.Stmt {
+	var out []*ast.Stmt
+	ds := p.declSpecs()
+	if p.accept(";") {
+		return nil
+	}
+	for {
+		at := p.tok()
+		name, typ := p.declarator(ds.typ)
+		if name == "" {
+			p.fail(at, "expected a declarator name")
+		}
+		switch {
+		case ds.typedef:
+			p.cur().syms[name] = &ast.Sym{Name: name, Kind: ast.SymTypedef, Type: typ}
+		case typ.Kind == types.Func:
+			p.declareFunc(name, typ, ds)
+		case ds.static:
+			p.globalVar(name, typ, ds, true)
+		case ds.extern:
+			if old, ok := p.scopes[0].syms[name]; ok && old.Kind == ast.SymGlobal {
+				p.cur().syms[name] = old
+			} else {
+				s := p.globalVar(name, typ, ds, false)
+				p.cur().syms[name] = s
+			}
+		default:
+			out = append(out, p.localVar(name, typ, at.Line))
+		}
+		if !p.accept(",") {
+			break
+		}
+	}
+	p.expect(";")
+	return out
+}
+
+func (p *parser) localVar(name string, typ *types.Type, line int) *ast.Stmt {
+	s := &ast.Sym{Name: name, Kind: ast.SymLocal, Type: typ}
+	p.cur().syms[name] = s
+	st := &ast.Stmt{Kind: ast.SDecl, Sym: s, Line: line}
+	if p.accept("=") {
+		st.Init, s.Type = p.parseInit(typ)
+	}
+	if s.Type.Kind == types.Array && s.Type.Len < 0 {
+		p.fail(p.tok(), "array size missing in declaration of '%s'", name)
+	}
+	if s.Type.IsRecord() && !s.Type.Complete {
+		p.fail(p.tok(), "variable '%s' has incomplete type", name)
+	}
+	if s.Type.Kind == types.Void {
+		p.fail(p.tok(), "variable '%s' declared void", name)
+	}
+	return st
+}
