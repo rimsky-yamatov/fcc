@@ -94,9 +94,9 @@ func (fc *fn) instr(in *ir.Instr) error {
 	case ir.OpEq, ir.OpNe, ir.OpLt, ir.OpLe, ir.OpULt, ir.OpULe:
 		fc.load(rax, in.A)
 		fc.load(rcx, in.B)
-		a.b(0x48, 0x39, 0xC8)          // cmp rax, rcx
-		a.b(0x0F, setcc[in.Op], 0xC0)  // setcc al
-		a.b(0x0F, 0xB6, 0xC0)          // movzx eax, al
+		a.b(0x48, 0x39, 0xC8)         // cmp rax, rcx
+		a.b(0x0F, setcc[in.Op], 0xC0) // setcc al
+		a.b(0x0F, 0xB6, 0xC0)         // movzx eax, al
 		fc.store(in.Dst, rax)
 	case ir.OpExt:
 		fc.load(rax, in.A)
