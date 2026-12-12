@@ -1,0 +1,70 @@
+// Package types describes the C type system supported by fcc (LP64, no
+// floating point).
+package types
+
+// Kind enumerates the type constructors.
+type Kind uint8
+
+const (
+	Void Kind = iota
+	Bool
+	Char
+	Short
+	Int
+	Long
+	Ptr
+	Array
+	Func
+	Struct
+	Union
+)
+
+// Field is a member of a struct or union.
+type Field struct {
+	Name string
+	Type *Type
+	Off  int64
+}
+
+// Type is a C type.
+type Type struct {
+	Kind     Kind
+	Unsigned bool
+
+	Elem *Type // pointee, array element or function result
+	Len  int64 // array length, -1 when unknown
+
+	Params     []*Type
+	ParamNames []string
+	Variadic   bool
+
+	Tag      string
+	Fields   []*Field
+	Complete bool
+
+	size, align int64
+}
+
+var (
+	VoidT   = &Type{Kind: Void}
+	BoolT   = &Type{Kind: Bool, Unsigned: true}
+	CharT   = &Type{Kind: Char}
+	UCharT  = &Type{Kind: Char, Unsigned: true}
+	ShortT  = &Type{Kind: Short}
+	UShortT = &Type{Kind: Short, Unsigned: true}
+	IntT    = &Type{Kind: Int}
+	UIntT   = &Type{Kind: Int, Unsigned: true}
+	LongT   = &Type{Kind: Long}
+	ULongT  = &Type{Kind: Long, Unsigned: true}
+)
+
+// PtrTo returns a pointer to t.
+func PtrTo(t *Type) *Type { return &Type{Kind: Ptr, Elem: t} }
+
+// ArrayOf returns an array of n elements (n < 0 means incomplete).
+func ArrayOf(t *Type, n int64) *Type { return &Type{Kind: Array, Elem: t, Len: n} }
+
+// FuncOf returns a function type.
+func FuncOf(ret *Type, params []*Type, variadic bool) *Type {
+	return &Type{Kind: Func, Elem: ret, Params: params, Variadic: variadic}
+}
