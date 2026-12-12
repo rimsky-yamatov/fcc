@@ -72,6 +72,10 @@ func (p *PP) substitute(m *macro, args [][]lex.Token, at lex.Token) ([]lex.Token
 			if len(rhs) == 0 {
 				continue
 			}
+			if ri >= 0 && m.variadic && ri == len(m.params)-1 && len(res) > 0 && res[len(res)-1].Is(",") {
+				res = append(res, rhs...)
+				continue
+			}
 			if lhsEmpty {
 				res = append(res, rhs...)
 				lhsEmpty = false
