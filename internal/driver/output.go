@@ -7,6 +7,8 @@ import (
 	"github.com/rimsky-yamatov/fcc/internal/bin"
 	"github.com/rimsky-yamatov/fcc/internal/elf"
 	"github.com/rimsky-yamatov/fcc/internal/link"
+	"github.com/rimsky-yamatov/fcc/internal/macho"
+	"github.com/rimsky-yamatov/fcc/internal/pe"
 )
 
 func output(name string, data []byte, exec bool) error {
@@ -42,6 +44,18 @@ func writeImage(cfg *Config, img *link.Image) error {
 	switch cfg.Format {
 	case "elf":
 		data, err := elf.Write(img, cfg.Base)
+		if err != nil {
+			return err
+		}
+		return output(out, data, true)
+	case "pe":
+		data, err := pe.Write(img)
+		if err != nil {
+			return err
+		}
+		return output(out, data, true)
+	case "macho":
+		data, err := macho.Write(img)
 		if err != nil {
 			return err
 		}
