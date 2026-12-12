@@ -13,7 +13,7 @@ func (c *Config) predefine(p *pp.PP) error {
 		{"__LP64__", "1"}, {"_LP64", "1"}, {"__CHAR_BIT__", "8"},
 		{"__SIZEOF_POINTER__", "8"}, {"__SIZEOF_LONG__", "8"}, {"__SIZEOF_INT__", "4"},
 		{"__BYTE_ORDER__", "1234"}, {"__ORDER_LITTLE_ENDIAN__", "1234"},
-		{"__STDC_NO_COMPLEX__", "1"}, {"__STDC_NO_VLA__", "1"},
+		{"__STDC_NO_COMPLEX__", "1"},
 	}
 	switch c.OS {
 	case "windows":
