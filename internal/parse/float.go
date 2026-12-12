@@ -75,9 +75,7 @@ func (p *parser) foldFloatBinary(op ast.ExprOp, l, r *ast.Expr, t *types.Type) *
 	case ast.EMul:
 		return p.floatConst(a*b, t, l.Line)
 	case ast.EDiv:
-		if b != 0 {
-			return p.floatConst(a/b, t, l.Line)
-		}
+		return p.floatConst(a/b, t, l.Line)
 	}
 	return nil
 }
