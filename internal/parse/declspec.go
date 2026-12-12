@@ -124,4 +124,3 @@ func (p *parser) typeName() *types.Type {
 	_, t := p.declarator(ds.typ)
 	return t
 }
-
