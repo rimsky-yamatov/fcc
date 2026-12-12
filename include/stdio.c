@@ -229,3 +229,73 @@ int fclose(FILE *f)
 	f->used = 0;
 	return r;
 }
+
+/* ---- formatted output ---- */
+
+struct sink {
+	void (*put)(struct sink *, char);
+	FILE *file;
+	char *buf;
+	size_t cap;
+	size_t len;
+};
+
+static void put_file(struct sink *s, char c)
+{
+	fputc((unsigned char)c, s->file);
+	s->len++;
+}
+
+static void put_buf(struct sink *s, char c)
+{
+	if (s->cap > 0 && s->len + 1 < s->cap)
+		s->buf[s->len] = c;
+	s->len++;
+}
+
+static void pad(struct sink *s, char c, int n)
+{
+	while (n-- > 0)
+		s->put(s, c);
+}
+
+static void emit_number(struct sink *s, unsigned long v, int neg, int base, int upper,
+			int width, int prec, int left, int zero, int plus, int space, const char *prefix)
+{
+	char digits[24];
+	int nd = 0;
+	int len;
+	int zeros;
+	const char *alpha = upper ? "0123456789ABCDEF" : "0123456789abcdef";
+	char sign = 0;
+	int plen = 0;
+	if (neg)
+		sign = '-';
+	else if (plus)
+		sign = '+';
+	else if (space)
+		sign = ' ';
+	while (prefix && prefix[plen])
+		plen++;
+	if (v == 0 && prec != 0)
+		digits[nd++] = '0';
+	while (v) {
+		digits[nd++] = alpha[v % (unsigned long)base];
+		v /= (unsigned long)base;
+	}
+	zeros = prec > nd ? prec - nd : 0;
+	len = nd + zeros + (sign ? 1 : 0) + plen;
+	if (zero && !left && prec < 0 && width > len)
+		zeros += width - len, len = width;
+	if (!left)
+		pad(s, ' ', width - len);
+	if (sign)
+		s->put(s, sign);
+	while (plen-- > 0)
+		s->put(s, *prefix++);
+	pad(s, '0', zeros);
+	while (nd > 0)
+		s->put(s, digits[--nd]);
+	if (left)
+		pad(s, ' ', width - len);
+}
