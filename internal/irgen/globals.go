@@ -77,7 +77,33 @@ func (g *gen) initData(out *ir.Global, off int64, in *ast.Init, t *types.Type) {
 			if e == nil {
 				continue
 			}
-			g.initData(out, off+t.Fields[i].Off, e, t.Fields[i].Type)
+			fl := t.Fields[i]
+			if fl.IsBit && e.Expr != nil {
+				g.initBits(out, off+fl.Off, fl, e.Expr)
+				continue
+			}
+			g.initData(out, off+fl.Off, e, fl.Type)
 		}
+	}
+}
+
+// initBits stores a constant into a bit-field of a static object.
+func (g *gen) initBits(out *ir.Global, off int64, fl *types.Field, e *ast.Expr) {
+	sym, v, ok := g.constExpr(e)
+	if !ok || sym != "" {
+		g.fail(e.Line, "bit-field initialiser is not an integer constant")
+	}
+	size := fl.Type.Size()
+	var unit uint64
+	for i := int64(0); i < size; i++ {
+		unit |= uint64(out.Data[off+i]) << (8 * uint(i))
+	}
+	mask := ^uint64(0)
+	if fl.BitWidth < 64 {
+		mask = (uint64(1) << uint(fl.BitWidth)) - 1
+	}
+	unit = unit&^(mask<<uint(fl.BitOff)) | (uint64(v)&mask)<<uint(fl.BitOff)
+	for i := int64(0); i < size; i++ {
+		out.Data[off+i] = byte(unit >> (8 * uint(i)))
 	}
 }

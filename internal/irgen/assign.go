@@ -15,24 +15,22 @@ func (f *fgen) assign(e *ast.Expr) ir.Val {
 	}
 	v := f.expr(e.R)
 	a := f.addr(e.L)
-	f.store(a, v, e.Type)
-	return v
+	return f.storeField(e.L, a, v)
 }
 
 func (f *fgen) opAssign(e *ast.Expr) ir.Val {
 	a := f.addr(e.L)
 	r := f.expr(e.R)
-	cur := f.load(a, e.L.Type)
+	cur := f.loadField(e.L, a)
 	cur = f.cast(cur, e.L.Type, e.CT)
 	res := f.arith(e.BinOp, cur, r, e.CT)
 	res = f.cast(res, e.CT, e.L.Type)
-	f.store(a, res, e.L.Type)
-	return res
+	return f.storeField(e.L, a, res)
 }
 
 func (f *fgen) incDec(e *ast.Expr) ir.Val {
 	a := f.addr(e.L)
-	old := f.load(a, e.Type)
+	old := f.loadField(e.L, a)
 	op := ir.OpAdd
 	if e.Op == ast.EPreDec || e.Op == ast.EPostDec {
 		op = ir.OpSub
@@ -56,9 +54,9 @@ func (f *fgen) incDec(e *ast.Expr) ir.Val {
 	if e.Type.Kind == types.Bool {
 		nv = f.bin(ir.OpNe, nv, ir.I(0))
 	}
-	f.store(a, nv, e.Type)
+	stored := f.storeField(e.L, a, nv)
 	if e.Op == ast.EPreInc || e.Op == ast.EPreDec {
-		return nv
+		return stored
 	}
 	return old
 }

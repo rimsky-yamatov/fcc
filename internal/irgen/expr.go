@@ -37,7 +37,7 @@ func (f *fgen) expr(e *ast.Expr) ir.Val {
 	case ast.EDeref:
 		return f.load(f.expr(e.L), e.Type)
 	case ast.EMember:
-		return f.load(f.addr(e), e.Type)
+		return f.loadField(e, f.addr(e))
 	case ast.EAdd, ast.ESub, ast.EMul, ast.EDiv, ast.EMod, ast.EAnd, ast.EOr, ast.EXor, ast.EShl, ast.EShr:
 		l := f.expr(e.L)
 		r := f.expr(e.R)

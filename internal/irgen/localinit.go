@@ -44,9 +44,15 @@ func (f *fgen) initObj(addr ir.Val, in *ast.Init, t *types.Type) {
 		}
 	case types.Struct, types.Union:
 		for i, el := range in.Elems {
-			if el != nil {
-				f.initObj(f.addOff(addr, t.Fields[i].Off), el, t.Fields[i].Type)
+			if el == nil {
+				continue
 			}
+			fl := t.Fields[i]
+			if fl.IsBit && el.Expr != nil {
+				f.storeBits(f.addOff(addr, fl.Off), fl.BitOff, fl.BitWidth, fl.Type, f.expr(el.Expr))
+				continue
+			}
+			f.initObj(f.addOff(addr, fl.Off), el, fl.Type)
 		}
 	}
 }
