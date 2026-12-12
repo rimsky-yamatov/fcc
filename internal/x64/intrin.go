@@ -1,0 +1,53 @@
+package x64
+
+import (
+	"fmt"
+
+	"github.com/rimsky-yamatov/fcc/internal/ir"
+)
+
+func (fc *fn) intrinsic(in *ir.Instr) error {
+	a := &fc.c.a
+	switch in.Sym {
+	case "emit":
+		a.b(byte(in.A.N))
+	case "inb":
+		fc.load(rdx, in.Args[0].V)
+		a.b(0xEC, 0x0F, 0xB6, 0xC0)
+		fc.store(in.Dst, rax)
+	case "inw":
+		fc.load(rdx, in.Args[0].V)
+		a.b(0x66, 0xED, 0x0F, 0xB7, 0xC0)
+		fc.store(in.Dst, rax)
+	case "inl":
+		fc.load(rdx, in.Args[0].V)
+		a.b(0xED)
+		fc.store(in.Dst, rax)
+	case "outb":
+		fc.load(rdx, in.Args[0].V)
+		fc.load(rax, in.Args[1].V)
+		a.b(0xEE)
+	case "outw":
+		fc.load(rdx, in.Args[0].V)
+		fc.load(rax, in.Args[1].V)
+		a.b(0x66, 0xEF)
+	case "outl":
+		fc.load(rdx, in.Args[0].V)
+		fc.load(rax, in.Args[1].V)
+		a.b(0xEF)
+	case "hlt":
+		a.b(0xF4)
+	case "cli":
+		a.b(0xFA)
+	case "sti":
+		a.b(0xFB)
+	case "trap":
+		a.b(0x0F, 0x0B)
+	case "setsp":
+		fc.load(rax, in.Args[0].V)
+		a.b(0x48, 0x89, 0xC4) // mov rsp, rax
+	default:
+		return fmt.Errorf("unknown intrinsic '%s'", in.Sym)
+	}
+	return nil
+}
