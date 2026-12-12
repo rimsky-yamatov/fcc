@@ -1,8 +1,10 @@
 package lex
 
-func isDigit(c byte) bool   { return c >= '0' && c <= '9' }
-func isIdStart(c byte) bool { return c == '_' || c == '$' || (c|0x20) >= 'a' && (c|0x20) <= 'z' || c >= 0x80 }
-func isIdChar(c byte) bool  { return isIdStart(c) || isDigit(c) }
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+func isIdStart(c byte) bool {
+	return c == '_' || c == '$' || (c|0x20) >= 'a' && (c|0x20) <= 'z' || c >= 0x80
+}
+func isIdChar(c byte) bool { return isIdStart(c) || isDigit(c) }
 
 func hexVal(c byte) int {
 	switch {

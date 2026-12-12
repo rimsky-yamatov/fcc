@@ -14,6 +14,6 @@ type Func struct {
 type Unit struct {
 	Name    string
 	Funcs   []*Func
-	Globals []*Sym   // variables with static storage duration
-	Decls   []*Sym   // referenced but not defined functions and variables
+	Globals []*Sym // variables with static storage duration
+	Decls   []*Sym // referenced but not defined functions and variables
 }
