@@ -119,3 +119,77 @@ size_t fwrite(const void *p, size_t size, size_t n, FILE *f)
 	}
 	return n;
 }
+
+int fgetc(FILE *f)
+{
+	init_streams();
+	if (f->unget) {
+		int c = f->unget - 1;
+		f->unget = 0;
+		return c;
+	}
+	if (f == stdin)
+		flush_one(stdout);
+	if (f->rpos >= f->rlen) {
+		long n = fcc_sys_read(f->fd, f->rbuf, sizeof(f->rbuf));
+		if (n < 0) {
+			f->err = 1;
+			return EOF;
+		}
+		if (n == 0) {
+			f->eof = 1;
+			return EOF;
+		}
+		f->rpos = 0;
+		f->rlen = (int)n;
+	}
+	return f->rbuf[f->rpos++];
+}
+
+int getc(FILE *f) { return fgetc(f); }
+int getchar(void) { return fgetc(stdin); }
+
+int ungetc(int c, FILE *f)
+{
+	if (c == EOF || f->unget)
+		return EOF;
+	f->unget = c + 1;
+	f->eof = 0;
+	return c;
+}
+
+char *fgets(char *buf, int n, FILE *f)
+{
+	int i = 0;
+	if (n <= 0)
+		return 0;
+	while (i < n - 1) {
+		int c = fgetc(f);
+		if (c == EOF)
+			break;
+		buf[i++] = (char)c;
+		if (c == '\n')
+			break;
+	}
+	if (i == 0)
+		return 0;
+	buf[i] = 0;
+	return buf;
+}
+
+size_t fread(void *p, size_t size, size_t n, FILE *f)
+{
+	unsigned char *b = p;
+	size_t total = size * n;
+	size_t i;
+	for (i = 0; i < total; i++) {
+		int c = fgetc(f);
+		if (c == EOF)
+			return size ? i / size : 0;
+		b[i] = (unsigned char)c;
+	}
+	return n;
+}
+
+int feof(FILE *f) { return f->eof; }
+int ferror(FILE *f) { return f->err; }
