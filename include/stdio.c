@@ -427,3 +427,76 @@ static void format(struct sink *s, const char *fmt, va_list ap)
 		}
 	}
 }
+
+int vsnprintf(char *buf, size_t n, const char *fmt, va_list ap)
+{
+	struct sink s;
+	s.put = put_buf;
+	s.buf = buf;
+	s.cap = n;
+	s.len = 0;
+	format(&s, fmt, ap);
+	if (n > 0)
+		buf[s.len < n ? s.len : n - 1] = 0;
+	return (int)s.len;
+}
+
+int vsprintf(char *buf, const char *fmt, va_list ap)
+{
+	return vsnprintf(buf, (size_t)0x7fffffff, fmt, ap);
+}
+
+int vfprintf(FILE *f, const char *fmt, va_list ap)
+{
+	struct sink s;
+	s.put = put_file;
+	s.file = f;
+	s.len = 0;
+	format(&s, fmt, ap);
+	return (int)s.len;
+}
+
+int vprintf(const char *fmt, va_list ap)
+{
+	return vfprintf(stdout, fmt, ap);
+}
+
+int printf(const char *fmt, ...)
+{
+	va_list ap;
+	int r;
+	va_start(ap, fmt);
+	r = vfprintf(stdout, fmt, ap);
+	va_end(ap);
+	return r;
+}
+
+int fprintf(FILE *f, const char *fmt, ...)
+{
+	va_list ap;
+	int r;
+	va_start(ap, fmt);
+	r = vfprintf(f, fmt, ap);
+	va_end(ap);
+	return r;
+}
+
+int sprintf(char *buf, const char *fmt, ...)
+{
+	va_list ap;
+	int r;
+	va_start(ap, fmt);
+	r = vsnprintf(buf, (size_t)0x7fffffff, fmt, ap);
+	va_end(ap);
+	return r;
+}
+
+int snprintf(char *buf, size_t n, const char *fmt, ...)
+{
+	va_list ap;
+	int r;
+	va_start(ap, fmt);
+	r = vsnprintf(buf, n, fmt, ap);
+	va_end(ap);
+	return r;
+}
