@@ -13,9 +13,7 @@ func (p *PP) substitute(m *macro, args [][]lex.Token, at lex.Token) ([]lex.Token
 		args = nil
 	}
 	if len(args) < nfixed || (!m.variadic && len(args) > nfixed) {
-		if !(m.variadic && len(args) == nfixed-0 && len(args) >= nfixed) {
-			return nil, errAt(at, "macro \""+m.name+"\" passed wrong number of arguments")
-		}
+		return nil, errAt(at, "macro \""+m.name+"\" passed wrong number of arguments")
 	}
 	bound := make([][]lex.Token, len(m.params))
 	for i := 0; i < nfixed; i++ {
