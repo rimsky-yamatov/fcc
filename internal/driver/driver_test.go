@@ -45,6 +45,8 @@ func TestRunPrograms(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
+		got = bytes.ReplaceAll(got, []byte("\r\n"), []byte("\n"))
+		want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
 		if !bytes.Equal(got, want) {
 			t.Errorf("%s: output differs\n got: %q\nwant: %q", name, got, want)
 		}
