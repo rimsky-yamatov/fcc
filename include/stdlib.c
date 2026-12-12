@@ -296,3 +296,58 @@ void *bsearch(const void *key, const void *base, size_t n, size_t size, int (*cm
 	}
 	return 0;
 }
+
+/* ---- floating-point conversion ---- */
+
+double strtod(const char *s, char **end)
+{
+	const char *p = s;
+	double v = 0.0;
+	int neg = 0, any = 0, exp10 = 0, eneg = 0, e = 0;
+	while (isspace((unsigned char)*p))
+		p++;
+	if (*p == '+' || *p == '-')
+		neg = *p++ == '-';
+	while (*p >= '0' && *p <= '9') {
+		v = v * 10.0 + (*p++ - '0');
+		any = 1;
+	}
+	if (*p == '.') {
+		p++;
+		while (*p >= '0' && *p <= '9') {
+			v = v * 10.0 + (*p++ - '0');
+			exp10--;
+			any = 1;
+		}
+	}
+	if (!any) {
+		if (end)
+			*end = (char *)s;
+		return 0.0;
+	}
+	if (*p == 'e' || *p == 'E') {
+		const char *q = p + 1;
+		if (*q == '+' || *q == '-')
+			eneg = *q++ == '-';
+		if (*q >= '0' && *q <= '9') {
+			while (*q >= '0' && *q <= '9')
+				e = e * 10 + (*q++ - '0');
+			exp10 += eneg ? -e : e;
+			p = q;
+		}
+	}
+	while (exp10 > 0) {
+		v *= 10.0;
+		exp10--;
+	}
+	while (exp10 < 0) {
+		v /= 10.0;
+		exp10++;
+	}
+	if (end)
+		*end = (char *)p;
+	return neg ? -v : v;
+}
+
+double atof(const char *s) { return strtod(s, 0); }
+float strtof(const char *s, char **end) { return (float)strtod(s, end); }
