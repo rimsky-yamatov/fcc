@@ -229,3 +229,70 @@ unsigned long long strtoull(const char *s, char **end, int base) { return strtou
 
 int atoi(const char *s) { return (int)strtol(s, 0, 10); }
 long atol(const char *s) { return strtol(s, 0, 10); }
+
+/* ---- pseudo random numbers ---- */
+
+static unsigned long rand_state = 1;
+
+void srand(unsigned int seed)
+{
+	rand_state = seed;
+}
+
+int rand(void)
+{
+	rand_state = rand_state * 6364136223846793005UL + 1442695040888963407UL;
+	return (int)((rand_state >> 33) & 0x7fffffff);
+}
+
+/* ---- sorting and searching ---- */
+
+static void swap_bytes(char *a, char *b, size_t n)
+{
+	while (n--) {
+		char t = *a;
+		*a++ = *b;
+		*b++ = t;
+	}
+}
+
+void qsort(void *base, size_t n, size_t size, int (*cmp)(const void *, const void *))
+{
+	char *b = base;
+	size_t gap = n;
+	size_t i;
+	int swapped = 1;
+	if (n < 2)
+		return;
+	/* comb sort: simple, in place and free of recursion */
+	while (gap > 1 || swapped) {
+		gap = gap * 10 / 13;
+		if (gap < 1)
+			gap = 1;
+		swapped = 0;
+		for (i = 0; i + gap < n; i++) {
+			if (cmp(b + i * size, b + (i + gap) * size) > 0) {
+				swap_bytes(b + i * size, b + (i + gap) * size, size);
+				swapped = 1;
+			}
+		}
+	}
+}
+
+void *bsearch(const void *key, const void *base, size_t n, size_t size, int (*cmp)(const void *, const void *))
+{
+	size_t lo = 0;
+	size_t hi = n;
+	while (lo < hi) {
+		size_t mid = lo + (hi - lo) / 2;
+		const char *p = (const char *)base + mid * size;
+		int r = cmp(key, p);
+		if (r == 0)
+			return (void *)p;
+		if (r < 0)
+			hi = mid;
+		else
+			lo = mid + 1;
+	}
+	return 0;
+}
