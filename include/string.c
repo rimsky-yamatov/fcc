@@ -1,5 +1,7 @@
 #include <string.h>
+#ifndef __FCC_FREESTANDING__
 #include <stdlib.h>
+#endif
 
 void *memcpy(void *dst, const void *src, size_t n)
 {
@@ -182,6 +184,7 @@ char *strpbrk(const char *s, const char *accept)
 	return 0;
 }
 
+#ifndef __FCC_FREESTANDING__
 char *strdup(const char *s)
 {
 	size_t n = strlen(s) + 1;
@@ -190,3 +193,4 @@ char *strdup(const char *s)
 		memcpy(p, s, n);
 	return p;
 }
+#endif
