@@ -299,3 +299,131 @@ static void emit_number(struct sink *s, unsigned long v, int neg, int base, int 
 	if (left)
 		pad(s, ' ', width - len);
 }
+
+static void format(struct sink *s, const char *fmt, va_list ap)
+{
+	for (; *fmt; fmt++) {
+		int left = 0, zero = 0, plus = 0, space = 0, alt = 0;
+		int width = 0, prec = -1, lng = 0;
+		char c;
+		if (*fmt != '%') {
+			s->put(s, *fmt);
+			continue;
+		}
+		fmt++;
+		for (;; fmt++) {
+			if (*fmt == '-')
+				left = 1;
+			else if (*fmt == '0')
+				zero = 1;
+			else if (*fmt == '+')
+				plus = 1;
+			else if (*fmt == ' ')
+				space = 1;
+			else if (*fmt == '#')
+				alt = 1;
+			else
+				break;
+		}
+		if (*fmt == '*') {
+			width = va_arg(ap, int);
+			if (width < 0) {
+				left = 1;
+				width = -width;
+			}
+			fmt++;
+		} else {
+			while (*fmt >= '0' && *fmt <= '9')
+				width = width * 10 + (*fmt++ - '0');
+		}
+		if (*fmt == '.') {
+			fmt++;
+			prec = 0;
+			if (*fmt == '*') {
+				prec = va_arg(ap, int);
+				fmt++;
+			} else {
+				while (*fmt >= '0' && *fmt <= '9')
+					prec = prec * 10 + (*fmt++ - '0');
+			}
+		}
+		for (;; fmt++) {
+			if (*fmt == 'l')
+				lng = 2;
+			else if (*fmt == 'z' || *fmt == 't' || *fmt == 'j')
+				lng = 2;
+			else if (*fmt == 'h')
+				lng = lng < 0 ? -2 : -1;
+			else
+				break;
+		}
+		c = *fmt;
+		if (c == 0)
+			break;
+		switch (c) {
+		case 'd':
+		case 'i': {
+			long v = lng == 2 ? va_arg(ap, long) : va_arg(ap, int);
+			if (lng == -1)
+				v = (short)v;
+			else if (lng == -2)
+				v = (signed char)v;
+			emit_number(s, v < 0 ? -(unsigned long)v : (unsigned long)v, v < 0, 10, 0,
+				    width, prec, left, zero, plus, space, 0);
+			break;
+		}
+		case 'u':
+		case 'x':
+		case 'X':
+		case 'o': {
+			unsigned long v = lng == 2 ? va_arg(ap, unsigned long) : va_arg(ap, unsigned int);
+			int base = c == 'u' ? 10 : c == 'o' ? 8 : 16;
+			const char *prefix = 0;
+			if (lng == -1)
+				v = (unsigned short)v;
+			else if (lng == -2)
+				v = (unsigned char)v;
+			if (alt && v != 0 && base == 16)
+				prefix = c == 'X' ? "0X" : "0x";
+			emit_number(s, v, 0, base, c == 'X', width, prec, left, zero, 0, 0, prefix);
+			break;
+		}
+		case 'p': {
+			unsigned long v = (unsigned long)va_arg(ap, void *);
+			emit_number(s, v, 0, 16, 0, width, -1, left, 0, 0, 0, "0x");
+			break;
+		}
+		case 'c':
+			if (!left)
+				pad(s, ' ', width - 1);
+			s->put(s, (char)va_arg(ap, int));
+			if (left)
+				pad(s, ' ', width - 1);
+			break;
+		case 's': {
+			const char *str = va_arg(ap, const char *);
+			int n = 0;
+			int slen;
+			if (!str)
+				str = "(null)";
+			while (str[n] && (prec < 0 || n < prec))
+				n++;
+			slen = n;
+			if (!left)
+				pad(s, ' ', width - slen);
+			while (n-- > 0)
+				s->put(s, *str++);
+			if (left)
+				pad(s, ' ', width - slen);
+			break;
+		}
+		case '%':
+			s->put(s, '%');
+			break;
+		default:
+			s->put(s, '%');
+			s->put(s, c);
+			break;
+		}
+	}
+}
