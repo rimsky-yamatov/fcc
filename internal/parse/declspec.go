@@ -1,7 +1,6 @@
 package parse
 
 import (
-	"github.com/rimsky-yamatov/fcc/internal/ast"
 	"github.com/rimsky-yamatov/fcc/internal/lex"
 	"github.com/rimsky-yamatov/fcc/internal/types"
 )
@@ -18,7 +17,7 @@ type declSpec struct {
 func (p *parser) declSpecs() declSpec {
 	var ds declSpec
 	var base *types.Type
-	var isChar, isBool, isVoid, sawInt, signed, unsigned, any bool
+	var isChar, isBool, isVoid, sawInt, signed, unsigned, seen bool
 	nlong, nshort := 0, 0
 loop:
 	for {
@@ -34,28 +33,28 @@ loop:
 		case "static":
 			ds.static = true
 		case "void":
-			isVoid, any = true, true
+			isVoid, seen = true, true
 		case "char":
-			isChar, any = true, true
+			isChar, seen = true, true
 		case "short":
 			nshort++
-			any = true
+			seen = true
 		case "long":
 			nlong++
-			any = true
+			seen = true
 		case "int":
-			sawInt, any = true, true
+			sawInt, seen = true, true
 		case "signed":
-			signed, any = true, true
+			signed, seen = true, true
 		case "unsigned":
-			unsigned, any = true, true
+			unsigned, seen = true, true
 		case "_Bool":
-			isBool, any = true, true
+			isBool, seen = true, true
 		case "struct", "union":
-			base, any = p.recordSpec(), true
+			base, seen = p.recordSpec(), true
 			continue
 		case "enum":
-			base, any = p.enumSpec(), true
+			base, seen = p.enumSpec(), true
 			continue
 		case "__attribute__":
 			p.skipAttribute()
@@ -74,8 +73,8 @@ loop:
 			if qualifierKeywords[t.Text] {
 				break
 			}
-			if !any && base == nil && p.isTypedefName(t.Text) {
-				base, any = p.lookup(t.Text).Type, true
+			if !seen && base == nil && p.isTypedefName(t.Text) {
+				base, seen = p.lookup(t.Text).Type, true
 				break
 			}
 			break loop
@@ -109,10 +108,10 @@ loop:
 	case signed || sawInt:
 		ds.typ = types.IntT
 	default:
-		if !any && (ds.typedef || ds.static || ds.extern) {
+		if !seen && (ds.typedef || ds.static || ds.extern) {
 			p.fail(p.tok(), "expected a type specifier")
 		}
-		if !any {
+		if !seen {
 			p.fail(p.tok(), "expected declaration specifiers before '%s'", describe(p.tok()))
 		}
 	}
@@ -126,4 +125,3 @@ func (p *parser) typeName() *types.Type {
 	return t
 }
 
-var _ = ast.SymTypedef
