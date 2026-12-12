@@ -13,23 +13,30 @@ func build(t *testing.T, src string, cfg Config) string {
 	t.Helper()
 	cfg.Inputs = []string{src}
 	cfg.Output = filepath.Join(t.TempDir(), "prog")
+	if cfg.OS == "windows" {
+		cfg.Output += ".exe"
+	}
 	if err := Compile(cfg); err != nil {
 		t.Fatalf("compile %s: %v", src, err)
 	}
 	return cfg.Output
 }
 
-func linuxOnly(t *testing.T) {
+// canRun reports whether programs for the host operating system can be
+// executed here. The generated code is x86-64, so other hosts need
+// FCC_RUN_X86=1 (for example Rosetta on Apple silicon).
+func canRun(t *testing.T) Config {
 	t.Helper()
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
-		t.Skip("running generated programs needs linux/amd64")
+	if runtime.GOARCH != "amd64" && os.Getenv("FCC_RUN_X86") == "" {
+		t.Skip("generated programs are x86-64; set FCC_RUN_X86=1 to run them under emulation")
 	}
+	return Config{OS: HostOS()}
 }
 
 func TestRunPrograms(t *testing.T) {
-	linuxOnly(t)
+	cfg := canRun(t)
 	for _, name := range []string{"hello", "features", "algo"} {
-		exe := build(t, filepath.Join("..", "..", "tests", name+".c"), Config{OS: "linux"})
+		exe := build(t, filepath.Join("..", "..", "tests", name+".c"), cfg)
 		want, err := os.ReadFile(filepath.Join("..", "..", "tests", name+".expected"))
 		if err != nil {
 			t.Fatal(err)
@@ -45,8 +52,7 @@ func TestRunPrograms(t *testing.T) {
 }
 
 func TestExitCode(t *testing.T) {
-	linuxOnly(t)
-	exe := build(t, filepath.Join("..", "..", "tests", "exitcode.c"), Config{OS: "linux"})
+	exe := build(t, filepath.Join("..", "..", "tests", "exitcode.c"), canRun(t))
 	err := exec.Command(exe).Run()
 	ee, ok := err.(*exec.ExitError)
 	if !ok || ee.ExitCode() != 42 {
