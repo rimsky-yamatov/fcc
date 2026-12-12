@@ -300,6 +300,270 @@ static void emit_number(struct sink *s, unsigned long v, int neg, int base, int 
 		pad(s, ' ', width - len);
 }
 
+/* ---- floating-point conversion ---- */
+
+#define DBUF 400
+
+static int fmt_fixed(char *out, double v, int prec)
+{
+	unsigned long ip;
+	char frac[64];
+	char ibuf[24];
+	int n = 0, i, k = 0, carry;
+	double f;
+	if (prec > 50)
+		prec = 50;
+	ip = (unsigned long)v;
+	f = v - (double)ip;
+	for (i = 0; i < prec; i++) {
+		int d;
+		f *= 10.0;
+		d = (int)f;
+		frac[i] = (char)('0' + d);
+		f -= d;
+	}
+	if (f > 0.5)
+		carry = 1;
+	else if (f == 0.5)
+		carry = prec > 0 ? (frac[prec - 1] - '0') & 1 : (int)(ip & 1);
+	else
+		carry = 0;
+	for (i = prec - 1; i >= 0 && carry; i--) {
+		if (frac[i] == '9')
+			frac[i] = '0';
+		else {
+			frac[i]++;
+			carry = 0;
+		}
+	}
+	if (carry)
+		ip++;
+	if (ip == 0)
+		ibuf[k++] = '0';
+	while (ip) {
+		ibuf[k++] = (char)('0' + ip % 10);
+		ip /= 10;
+	}
+	while (k > 0)
+		out[n++] = ibuf[--k];
+	if (prec > 0) {
+		out[n++] = '.';
+		for (i = 0; i < prec; i++)
+			out[n++] = frac[i];
+	}
+	out[n] = 0;
+	return n;
+}
+
+/* exact decimal expansion of an integral double >= 2^63 */
+static int fmt_big(char *out, double v, int prec)
+{
+	unsigned long limbs[40];
+	unsigned long bits = 0;
+	unsigned long m;
+	int nl = 0, e, i, n = 0;
+	char tmp[16];
+	{
+		union {
+			double d;
+			unsigned long u;
+		} b;
+		b.d = v;
+		bits = b.u;
+	}
+	m = (bits & 0xfffffffffffffUL) | 0x10000000000000UL;
+	e = (int)((bits >> 52) & 0x7ff) - 1075;
+	while (m) {
+		limbs[nl++] = m % 1000000000UL;
+		m /= 1000000000UL;
+	}
+	while (e > 0) {
+		int sh = e > 29 ? 29 : e;
+		unsigned long carry = 0;
+		for (i = 0; i < nl; i++) {
+			unsigned long t = (limbs[i] << sh) + carry;
+			limbs[i] = t % 1000000000UL;
+			carry = t / 1000000000UL;
+		}
+		while (carry) {
+			limbs[nl++] = carry % 1000000000UL;
+			carry /= 1000000000UL;
+		}
+		e -= sh;
+	}
+	for (i = nl - 1; i >= 0; i--) {
+		int k = 0, j;
+		unsigned long t = limbs[i];
+		for (j = 0; j < 9; j++) {
+			tmp[k++] = (char)('0' + t % 10);
+			t /= 10;
+		}
+		while (k > 0) {
+			char c = tmp[--k];
+			if (i == nl - 1 && n == 0 && c == '0' && k > 0)
+				continue;
+			out[n++] = c;
+		}
+	}
+	if (prec > 50)
+		prec = 50;
+	if (prec > 0) {
+		out[n++] = '.';
+		for (i = 0; i < prec; i++)
+			out[n++] = '0';
+	}
+	out[n] = 0;
+	return n;
+}
+
+/* normalises v (> 0) into [1, 10) and returns the decimal exponent */
+static int normalise(double *vp)
+{
+	double v = *vp;
+	int e = 0;
+	while (v >= 1e16) {
+		v /= 1e16;
+		e += 16;
+	}
+	while (v >= 10.0) {
+		v /= 10.0;
+		e++;
+	}
+	while (v < 1e-15 && v > 0) {
+		v *= 1e16;
+		e -= 16;
+	}
+	while (v < 1.0 && v > 0) {
+		v *= 10.0;
+		e--;
+	}
+	*vp = v;
+	return e;
+}
+
+static int fmt_exp(char *out, double v, int prec, int upper)
+{
+	int e = 0, n, i;
+	char mant[DBUF];
+	if (v != 0)
+		e = normalise(&v);
+	fmt_fixed(mant, v, prec);
+	if (mant[0] == '1' && mant[1] == '0' && v >= 9.5) {
+		/* rounding carried into a new digit: 9.99 -> 10.0 */
+		fmt_fixed(mant, v / 10.0, prec);
+		e++;
+	}
+	n = 0;
+	for (i = 0; mant[i]; i++)
+		out[n++] = mant[i];
+	out[n++] = upper ? 'E' : 'e';
+	if (e < 0) {
+		out[n++] = '-';
+		e = -e;
+	} else
+		out[n++] = '+';
+	if (e >= 100)
+		out[n++] = (char)('0' + e / 100);
+	out[n++] = (char)('0' + e / 10 % 10);
+	out[n++] = (char)('0' + e % 10);
+	out[n] = 0;
+	return n;
+}
+
+static void strip_zeros(char *buf)
+{
+	char *dot = strchr(buf, '.');
+	char *end;
+	char *e = strpbrk(buf, "eE");
+	int tail = 0;
+	char save[16];
+	if (!dot)
+		return;
+	if (e) {
+		strcpy(save, e);
+		*e = 0;
+		tail = 1;
+	}
+	end = buf + strlen(buf) - 1;
+	while (end > dot && *end == '0')
+		*end-- = 0;
+	if (end == dot)
+		*end = 0;
+	if (tail)
+		strcat(buf, save);
+}
+
+static void emit_double(struct sink *s, double v, char conv, int width, int prec,
+			int left, int zero, int plus, int space, int alt)
+{
+	char buf[DBUF];
+	const char *special = 0;
+	int upper = conv == 'F' || conv == 'E' || conv == 'G';
+	int neg = 0, len, i, padn;
+	char sign = 0;
+	if (v != v)
+		special = upper ? "NAN" : "nan";
+	else if (v > 1.7976931348623157e308 || v < -1.7976931348623157e308) {
+		special = upper ? "INF" : "inf";
+		neg = v < 0;
+	}
+	if (!special && (v < 0 || (v == 0 && 1.0 / v < 0))) {
+		neg = 1;
+		v = -v;
+	}
+	if (prec < 0)
+		prec = 6;
+	if (special) {
+		strcpy(buf, special);
+		zero = 0;
+	} else if (conv == 'f' || conv == 'F') {
+		if (v >= 1.8e19)
+			fmt_big(buf, v, prec);
+		else
+			fmt_fixed(buf, v, prec);
+	} else if (conv == 'e' || conv == 'E') {
+		fmt_exp(buf, v, prec, upper);
+	} else {
+		int p = prec == 0 ? 1 : prec;
+		int x = 0;
+		double m = v;
+		char probe[DBUF];
+		if (v != 0)
+			x = normalise(&m);
+		fmt_exp(probe, v, p - 1, upper);
+		{
+			char *ep = strpbrk(probe, "eE");
+			x = ep ? atoi(ep + 1) : x;
+		}
+		if (x < -4 || x >= p)
+			strcpy(buf, probe);
+		else if (v >= 1.8e19)
+			strcpy(buf, probe);
+		else
+			fmt_fixed(buf, v, p - 1 - x);
+		if (!alt)
+			strip_zeros(buf);
+	}
+	if (neg)
+		sign = '-';
+	else if (plus)
+		sign = '+';
+	else if (space)
+		sign = ' ';
+	len = (int)strlen(buf) + (sign ? 1 : 0);
+	padn = width > len ? width - len : 0;
+	if (!left && !zero)
+		pad(s, ' ', padn);
+	if (sign)
+		s->put(s, sign);
+	if (!left && zero)
+		pad(s, '0', padn);
+	for (i = 0; buf[i]; i++)
+		s->put(s, buf[i]);
+	if (left)
+		pad(s, ' ', padn);
+}
+
 static void format(struct sink *s, const char *fmt, va_list ap)
 {
 	for (; *fmt; fmt++) {
@@ -393,6 +657,14 @@ static void format(struct sink *s, const char *fmt, va_list ap)
 			emit_number(s, v, 0, 16, 0, width, -1, left, 0, 0, 0, "0x");
 			break;
 		}
+		case 'f':
+		case 'F':
+		case 'e':
+		case 'E':
+		case 'g':
+		case 'G':
+			emit_double(s, va_arg(ap, double), c, width, prec, left, zero, plus, space, alt);
+			break;
 		case 'c':
 			if (!left)
 				pad(s, ' ', width - 1);
