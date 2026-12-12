@@ -59,3 +59,46 @@ void *memchr(const void *s, int c, size_t n)
 	}
 	return 0;
 }
+
+size_t strlen(const char *s)
+{
+	const char *p = s;
+	while (*p)
+		p++;
+	return (size_t)(p - s);
+}
+
+char *strcpy(char *dst, const char *src)
+{
+	char *d = dst;
+	while ((*d++ = *src++))
+		;
+	return dst;
+}
+
+char *strncpy(char *dst, const char *src, size_t n)
+{
+	size_t i = 0;
+	while (i < n && src[i]) {
+		dst[i] = src[i];
+		i++;
+	}
+	while (i < n)
+		dst[i++] = 0;
+	return dst;
+}
+
+char *strcat(char *dst, const char *src)
+{
+	strcpy(dst + strlen(dst), src);
+	return dst;
+}
+
+char *strncat(char *dst, const char *src, size_t n)
+{
+	char *d = dst + strlen(dst);
+	while (n-- && *src)
+		*d++ = *src++;
+	*d = 0;
+	return dst;
+}
