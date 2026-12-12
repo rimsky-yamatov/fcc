@@ -153,3 +153,79 @@ char *getenv(const char *name)
 	(void)name;
 	return 0;
 }
+
+/* ---- integer conversions ---- */
+
+int abs(int v) { return v < 0 ? -v : v; }
+long labs(long v) { return v < 0 ? -v : v; }
+long long llabs(long long v) { return v < 0 ? -v : v; }
+
+static int digit_value(int c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'z')
+		return c - 'a' + 10;
+	if (c >= 'A' && c <= 'Z')
+		return c - 'A' + 10;
+	return 99;
+}
+
+unsigned long strtoul(const char *s, char **end, int base)
+{
+	unsigned long v = 0;
+	int neg = 0;
+	int any = 0;
+	int overflow = 0;
+	const char *p = s;
+	while (isspace((unsigned char)*p))
+		p++;
+	if (*p == '+' || *p == '-') {
+		neg = *p == '-';
+		p++;
+	}
+	if ((base == 0 || base == 16) && p[0] == '0' && (p[1] == 'x' || p[1] == 'X') && digit_value(p[2]) < 16) {
+		p += 2;
+		base = 16;
+	} else if (base == 0) {
+		base = p[0] == '0' ? 8 : 10;
+	}
+	while (digit_value((unsigned char)*p) < base) {
+		unsigned long d = (unsigned long)digit_value((unsigned char)*p);
+		if (v > (0xffffffffffffffffUL - d) / (unsigned long)base)
+			overflow = 1;
+		v = v * (unsigned long)base + d;
+		any = 1;
+		p++;
+	}
+	if (end)
+		*end = (char *)(any ? p : s);
+	if (overflow) {
+		errno = ERANGE;
+		return 0xffffffffffffffffUL;
+	}
+	return neg ? -v : v;
+}
+
+long strtol(const char *s, char **end, int base)
+{
+	const char *p = s;
+	int neg = 0;
+	unsigned long v;
+	while (isspace((unsigned char)*p))
+		p++;
+	if (*p == '-')
+		neg = 1;
+	v = strtoul(s, end, base);
+	if (!neg && v > 0x7fffffffffffffffUL) {
+		errno = ERANGE;
+		return 0x7fffffffffffffffL;
+	}
+	return (long)v;
+}
+
+long long strtoll(const char *s, char **end, int base) { return strtol(s, end, base); }
+unsigned long long strtoull(const char *s, char **end, int base) { return strtoul(s, end, base); }
+
+int atoi(const char *s) { return (int)strtol(s, 0, 10); }
+long atol(const char *s) { return strtol(s, 0, 10); }
