@@ -24,6 +24,7 @@ var builtinSigs = map[string]builtinSig{
 	"cli":   {nil, types.VoidT},
 	"sti":   {nil, types.VoidT},
 	"trap":  {nil, types.VoidT},
+	"sqrt":  {[]*types.Type{types.DoubleT}, types.DoubleT},
 	"setsp": {[]*types.Type{types.PtrTo(types.VoidT)}, types.VoidT},
 }
 

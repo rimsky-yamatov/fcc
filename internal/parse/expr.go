@@ -51,7 +51,7 @@ func (p *parser) condExpr() *ast.Expr {
 	b := p.rv(p.condExpr())
 	var t *types.Type
 	switch {
-	case a.Type.IsInteger() && b.Type.IsInteger():
+	case a.Type.IsArith() && b.Type.IsArith():
 		t = types.Common(a.Type, b.Type)
 	case a.Type.IsPtr() && b.Type.IsPtr():
 		t = a.Type

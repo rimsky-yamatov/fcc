@@ -61,6 +61,18 @@ const (
 	OpZero
 	OpSyscall
 	OpIntrin
+	OpFAdd
+	OpFSub
+	OpFMul
+	OpFDiv
+	OpFNeg
+	OpFEq
+	OpFNe
+	OpFLt
+	OpFLe
+	OpCvtIF
+	OpCvtFI
+	OpCvtFF
 )
 
 // Arg is a call argument. Size is zero for an 8-byte scalar slot, otherwise
