@@ -4,7 +4,7 @@ import "github.com/rimsky-yamatov/fcc/internal/lex"
 
 var typeKeywords = map[string]bool{
 	"void": true, "char": true, "short": true, "int": true, "long": true,
-	"signed": true, "unsigned": true, "_Bool": true, "float": true, "double": true, "struct": true,
+	"signed": true, "unsigned": true, "_Bool": true, "float": true, "double": true, "typeof": true, "__typeof__": true, "__typeof": true, "struct": true,
 	"union": true, "enum": true,
 }
 

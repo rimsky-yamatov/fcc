@@ -72,6 +72,8 @@ func (f *fgen) expr(e *ast.Expr) ir.Val {
 		return f.vaArg(e)
 	case ast.EBuiltin:
 		return f.builtin(e)
+	case ast.EStmt:
+		return f.stmtExpr(e)
 	}
 	f.g.fail(e.Line, "unsupported expression")
 	return ir.Val{}
@@ -190,4 +192,17 @@ func (f *fgen) condExpr(e *ast.Expr) ir.Val {
 	}
 	f.place(end)
 	return ir.R(res)
+}
+
+// stmtExpr generates a GNU statement expression; its value is that of the
+// final expression statement.
+func (f *fgen) stmtExpr(e *ast.Expr) ir.Val {
+	list := e.Body.List
+	for i, s := range list {
+		if i == len(list)-1 && s.Kind == ast.SExpr {
+			return f.expr(s.E)
+		}
+		f.stmt(s)
+	}
+	return ir.I(0)
 }

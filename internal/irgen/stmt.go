@@ -139,6 +139,12 @@ func (f *fgen) switchStmt(s *ast.Stmt) {
 	for _, c := range s.Cases {
 		l := f.label()
 		f.cases[c] = l
+		if c.Range {
+			lo, hi := ast.Wrap(c.Val, s.E.Type), ast.Wrap(c.Hi, s.E.Type)
+			d := f.bin(ir.OpSub, v, ir.I(lo))
+			f.jnz(f.bin(ir.OpULe, d, ir.I(hi-lo)), l)
+			continue
+		}
 		eq := f.bin(ir.OpEq, v, ir.I(ast.Wrap(c.Val, s.E.Type)))
 		f.jnz(eq, l)
 	}

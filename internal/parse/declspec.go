@@ -60,6 +60,17 @@ loop:
 		case "enum":
 			base, seen = p.enumSpec(), true
 			continue
+		case "typeof", "__typeof__", "__typeof":
+			p.next()
+			p.expect("(")
+			if p.isTypeStart() {
+				base = p.typeName()
+			} else {
+				base = p.expr().Type
+			}
+			p.expect(")")
+			seen = true
+			continue
 		case "__attribute__":
 			p.skipAttribute()
 			continue

@@ -45,6 +45,7 @@ const (
 	EVaArg
 	EBuiltin
 	ECompound
+	EStmt
 )
 
 // Expr is a typed expression. Implicit conversions are explicit ECast nodes
@@ -62,6 +63,7 @@ type Expr struct {
 	BitOff   int
 	Str      []byte // EStr contents (without terminator)
 	Sym      *Sym
+	Body     *Stmt  // EStmt: the compound statement
 	Name     string // builtin name
 
 	BinOp ExprOp      // operator of EOpAssign

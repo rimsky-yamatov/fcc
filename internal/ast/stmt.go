@@ -38,7 +38,9 @@ type Stmt struct {
 	Init *Init // SDecl initialiser
 
 	Label string // goto target or label name
-	Val   int64  // case value
+	Val   int64  // case value (low end of a range)
+	Hi    int64  // high end of a case range
+	Range bool   // case lo ... hi
 
 	Cases   []*Stmt // SSwitch: case statements
 	Default *Stmt   // SSwitch: default statement

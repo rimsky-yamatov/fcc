@@ -138,8 +138,15 @@ func (p *parser) keywordStmt(t lex.Token) *ast.Stmt {
 		if !ok {
 			p.fail(t, "case label does not reduce to an integer constant")
 		}
-		p.expect(":")
 		s := &ast.Stmt{Kind: ast.SCase, Val: v, Line: line}
+		if p.accept("...") {
+			hi, ok := ast.EvalInt(p.condExpr())
+			if !ok || hi < v {
+				p.fail(t, "invalid case range")
+			}
+			s.Hi, s.Range = hi, true
+		}
+		p.expect(":")
 		sw := p.curSwitch(t)
 		sw.Cases = append(sw.Cases, s)
 		s.Body = p.stmt()

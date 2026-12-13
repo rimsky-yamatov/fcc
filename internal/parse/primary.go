@@ -24,6 +24,9 @@ func (p *parser) primary() *ast.Expr {
 	case lex.Ident:
 		return p.identExpr()
 	case lex.Punct:
+		if t.Text == "(" && p.peek(1).Is("{") && p.fn != nil {
+			return p.stmtExpr()
+		}
 		if t.Text == "(" {
 			p.next()
 			e := p.expr()
@@ -41,6 +44,10 @@ func (p *parser) identExpr() *ast.Expr {
 		return e
 	}
 	s := p.lookup(t.Text)
+	if s == nil && p.fn != nil && (t.Text == "__func__" || t.Text == "__FUNCTION__") {
+		name := p.fn.fn.Sym.Name
+		return &ast.Expr{Op: ast.EStr, Type: types.ArrayOf(types.CharT, int64(len(name))+1), Str: []byte(name), Line: t.Line}
+	}
 	if s == nil {
 		p.fail(t, "'%s' undeclared", t.Text)
 	}
@@ -63,4 +70,16 @@ func (p *parser) compoundLiteral(t *types.Type, at lex.Token) *ast.Expr {
 		p.unit.Globals = append(p.unit.Globals, sym)
 	}
 	return &ast.Expr{Op: ast.ECompound, Type: t, Sym: sym, Line: at.Line}
+}
+
+// stmtExpr parses the GNU statement expression ({ ... }).
+func (p *parser) stmtExpr() *ast.Expr {
+	at := p.next()
+	body := p.block()
+	p.expect(")")
+	typ := types.VoidT
+	if n := len(body.List); n > 0 && body.List[n-1].Kind == ast.SExpr {
+		typ = p.rv(body.List[n-1].E).Type
+	}
+	return &ast.Expr{Op: ast.EStmt, Type: typ, Body: body, Line: at.Line}
 }
