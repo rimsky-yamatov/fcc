@@ -6,6 +6,9 @@ func (t *Type) Layout() {
 	var bit, maxSize, align int64 = 0, 0, 1 // bit is the running size in bits
 	for _, f := range t.Fields {
 		a := f.Type.Align()
+		if t.Pack > 0 && a > t.Pack {
+			a = t.Pack
+		}
 		sz := f.Type.Size()
 		if f.IsBit {
 			unit := sz * 8

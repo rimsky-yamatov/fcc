@@ -38,6 +38,9 @@ type parser struct {
 	// vlaLen is the length expression of a variable length array that
 	// the declarator being parsed introduced.
 	vlaLen *ast.Expr
+	// pack is the current #pragma pack value and packStack its saved values.
+	pack      int64
+	packStack []int64
 }
 
 // Parse builds the syntax tree for the tokens of one translation unit.

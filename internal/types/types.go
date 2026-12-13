@@ -49,6 +49,7 @@ type Type struct {
 	Tag      string
 	Fields   []*Field
 	Complete bool
+	Pack     int64 // maximum member alignment from #pragma pack or packed (0 = none)
 
 	size, align int64
 }

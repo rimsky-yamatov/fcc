@@ -93,6 +93,13 @@ func (p *PP) directive(hash lex.Token, line []lex.Token, from string, out *[]lex
 		if len(line) > 0 && line[0].Kind == lex.Ident && line[0].Text == "once" {
 			p.once[from] = true
 		}
+		if len(line) > 0 && line[0].Kind == lex.Ident && line[0].Text == "pack" {
+			// hand the pragma to the parser as __fcc_pack(...)
+			id := line[0]
+			id.Text, id.BOL = "__fcc_pack", false
+			*out = append(*out, id)
+			*out = append(*out, line[1:]...)
+		}
 	case "line", "ident":
 	default:
 		return errAt(hash, "invalid preprocessing directive #"+name)

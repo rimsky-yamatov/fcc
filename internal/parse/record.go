@@ -13,8 +13,9 @@ func (p *parser) recordSpec() *types.Type {
 	if kw.Text == "union" {
 		kind = types.Union
 	}
+	packed := false
 	for p.isKw("__attribute__") {
-		p.skipAttribute()
+		packed = p.skipAttribute() || packed
 	}
 	var tag string
 	if p.tok().Kind == lex.Ident {
@@ -87,7 +88,11 @@ func (p *parser) recordSpec() *types.Type {
 	}
 	p.expect("}")
 	for p.isKw("__attribute__") {
-		p.skipAttribute()
+		packed = p.skipAttribute() || packed
+	}
+	t.Pack = p.pack
+	if packed {
+		t.Pack = 1
 	}
 	t.Fields = fields
 	t.Layout()

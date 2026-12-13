@@ -2,11 +2,16 @@ package parse
 
 import (
 	"github.com/rimsky-yamatov/fcc/internal/ast"
+	"github.com/rimsky-yamatov/fcc/internal/lex"
 	"github.com/rimsky-yamatov/fcc/internal/types"
 )
 
 func (p *parser) externalDecl() {
 	if p.accept(";") {
+		return
+	}
+	if p.isKw("__fcc_pack") {
+		p.packPragma()
 		return
 	}
 	if p.isKw("_Static_assert") {
@@ -223,4 +228,36 @@ func (p *parser) vlaVar(name string, typ *types.Type, line int) *ast.Stmt {
 	n := p.vlaLen
 	p.vlaLen = nil
 	return &ast.Stmt{Kind: ast.SDecl, Sym: s, E: n, Line: line}
+}
+
+// packPragma handles the pseudo-call the preprocessor emits for #pragma pack.
+func (p *parser) packPragma() {
+	p.next()
+	p.expect("(")
+	if p.isP(")") {
+		p.pack = 0
+	}
+	for !p.isP(")") {
+		t := p.next()
+		switch {
+		case t.Kind == lex.Ident && t.Text == "push":
+			p.packStack = append(p.packStack, p.pack)
+		case t.Kind == lex.Ident && t.Text == "pop":
+			if n := len(p.packStack); n > 0 {
+				p.pack = p.packStack[n-1]
+				p.packStack = p.packStack[:n-1]
+			}
+		case t.Kind == lex.Number:
+			e := p.numberConst(t)
+			p.pack = e.Val
+		case t.Is(","):
+		default:
+			p.fail(t, "invalid #pragma pack")
+		}
+	}
+	p.expect(")")
+	p.accept(";")
+	if p.tok().Is(")") {
+		p.next()
+	}
 }

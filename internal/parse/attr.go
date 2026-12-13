@@ -1,11 +1,15 @@
 package parse
 
-// skipAttribute consumes __attribute__((...)).
-func (p *parser) skipAttribute() {
+import "github.com/rimsky-yamatov/fcc/internal/lex"
+
+// skipAttribute consumes __attribute__((...)) and reports whether it
+// contained the packed attribute.
+func (p *parser) skipAttribute() bool {
 	p.next()
 	if !p.isP("(") {
-		return
+		return false
 	}
+	packed := false
 	depth := 0
 	for {
 		t := p.next()
@@ -15,10 +19,12 @@ func (p *parser) skipAttribute() {
 		case t.Is(")"):
 			depth--
 			if depth == 0 {
-				return
+				return packed
 			}
-		case t.Kind == 0:
-			return
+		case t.Kind == lex.EOF:
+			return packed
+		case t.Kind == lex.Ident && (t.Text == "packed" || t.Text == "__packed__"):
+			packed = true
 		}
 	}
 }
