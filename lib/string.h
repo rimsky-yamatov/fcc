@@ -23,5 +23,10 @@ size_t strspn(const char *s, const char *accept);
 size_t strcspn(const char *s, const char *reject);
 char *strpbrk(const char *s, const char *accept);
 char *strdup(const char *s);
+size_t strnlen(const char *s, size_t n);
+char *strtok(char *s, const char *delim);
+int strcasecmp(const char *a, const char *b);
+int strncasecmp(const char *a, const char *b, size_t n);
+char *strerror(int errnum);
 
 #endif

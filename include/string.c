@@ -184,6 +184,80 @@ char *strpbrk(const char *s, const char *accept)
 	return 0;
 }
 
+size_t strnlen(const char *s, size_t n)
+{
+	size_t i = 0;
+	while (i < n && s[i])
+		i++;
+	return i;
+}
+
+static char *tok_next;
+
+char *strtok(char *s, const char *delim)
+{
+	char *start;
+	if (!s)
+		s = tok_next;
+	if (!s)
+		return 0;
+	s += strspn(s, delim);
+	if (!*s) {
+		tok_next = 0;
+		return 0;
+	}
+	start = s;
+	s += strcspn(s, delim);
+	if (*s) {
+		*s = 0;
+		tok_next = s + 1;
+	} else {
+		tok_next = 0;
+	}
+	return start;
+}
+
+static int lower(int c)
+{
+	return c >= 'A' && c <= 'Z' ? c + 32 : c;
+}
+
+int strcasecmp(const char *a, const char *b)
+{
+	while (*a && lower((unsigned char)*a) == lower((unsigned char)*b)) {
+		a++;
+		b++;
+	}
+	return lower((unsigned char)*a) - lower((unsigned char)*b);
+}
+
+int strncasecmp(const char *a, const char *b, size_t n)
+{
+	while (n && *a && lower((unsigned char)*a) == lower((unsigned char)*b)) {
+		a++;
+		b++;
+		n--;
+	}
+	return n ? lower((unsigned char)*a) - lower((unsigned char)*b) : 0;
+}
+
+char *strerror(int errnum)
+{
+	switch (errnum) {
+	case 0: return "Success";
+	case 1: return "Operation not permitted";
+	case 2: return "No such file or directory";
+	case 5: return "Input/output error";
+	case 9: return "Bad file descriptor";
+	case 12: return "Cannot allocate memory";
+	case 13: return "Permission denied";
+	case 17: return "File exists";
+	case 22: return "Invalid argument";
+	case 34: return "Numerical result out of range";
+	}
+	return "Unknown error";
+}
+
 #ifndef __FCC_FREESTANDING__
 char *strdup(const char *s)
 {

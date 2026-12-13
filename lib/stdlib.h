@@ -16,6 +16,11 @@ void exit(int status);
 void abort(void);
 int atexit(void (*fn)(void));
 
+typedef struct { int quot, rem; } div_t;
+typedef struct { long quot, rem; } ldiv_t;
+div_t div(int a, int b);
+ldiv_t ldiv(long a, long b);
+
 int abs(int v);
 long labs(long v);
 long long llabs(long long v);

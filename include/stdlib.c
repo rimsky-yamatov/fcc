@@ -155,6 +155,22 @@ char *getenv(const char *name)
 
 /* ---- integer conversions ---- */
 
+div_t div(int a, int b)
+{
+	div_t r;
+	r.quot = a / b;
+	r.rem = a % b;
+	return r;
+}
+
+ldiv_t ldiv(long a, long b)
+{
+	ldiv_t r;
+	r.quot = a / b;
+	r.rem = a % b;
+	return r;
+}
+
 int abs(int v) { return v < 0 ? -v : v; }
 long labs(long v) { return v < 0 ? -v : v; }
 long long llabs(long long v) { return v < 0 ? -v : v; }
