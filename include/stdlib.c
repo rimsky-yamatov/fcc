@@ -150,8 +150,7 @@ void abort(void)
 
 char *getenv(const char *name)
 {
-	(void)name;
-	return 0;
+	return fcc_sys_getenv(name);
 }
 
 /* ---- integer conversions ---- */

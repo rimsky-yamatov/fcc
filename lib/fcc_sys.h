@@ -11,5 +11,12 @@ int fcc_sys_close(long fd);
 /* Returns zero-filled memory or 0 on failure. */
 void *fcc_sys_alloc(unsigned long n);
 void fcc_sys_exit(int status);
+/* whence: 0 = start, 1 = current, 2 = end. Returns the new offset or -1. */
+long fcc_sys_seek(long fd, long off, int whence);
+int fcc_sys_remove(const char *path);
+/* Nanoseconds since the Unix epoch. */
+long fcc_sys_time_ns(void);
+/* Value of an environment variable or 0. */
+char *fcc_sys_getenv(const char *name);
 
 #endif

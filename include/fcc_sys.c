@@ -49,6 +49,25 @@ void *fcc_sys_alloc(unsigned long n)
 	return (void *)r;
 }
 
+long fcc_sys_seek(long fd, long off, int whence)
+{
+	long r = __builtin_syscall(8, fd, off, whence);
+	return r < 0 ? -1 : r;
+}
+
+int fcc_sys_remove(const char *path)
+{
+	return __builtin_syscall(87, (long)path) < 0 ? -1 : 0;
+}
+
+long fcc_sys_time_ns(void)
+{
+	long ts[2];
+	if (__builtin_syscall(228, 0, (long)ts) < 0)
+		return 0;
+	return ts[0] * 1000000000L + ts[1];
+}
+
 void fcc_sys_exit(int status)
 {
 	__builtin_syscall(SYS_EXIT_GROUP, status);
@@ -103,6 +122,25 @@ void *fcc_sys_alloc(unsigned long n)
 	return (void *)r;
 }
 
+long fcc_sys_seek(long fd, long off, int whence)
+{
+	long r = __builtin_syscall(SYS_CLASS | 199, fd, off, whence);
+	return (r < 0 || r > 0x7fffffffffffL) ? -1 : r;
+}
+
+int fcc_sys_remove(const char *path)
+{
+	return __builtin_syscall(SYS_CLASS | 10, (long)path) == 0 ? 0 : -1;
+}
+
+long fcc_sys_time_ns(void)
+{
+	long tv[2];
+	if (__builtin_syscall(SYS_CLASS | 116, (long)tv, 0, 0) < 0)
+		return 0;
+	return tv[0] * 1000000000L + tv[1] * 1000L;
+}
+
 void fcc_sys_exit(int status)
 {
 	__builtin_syscall(SYS_CLASS | SYS_EXIT, status);
@@ -119,6 +157,10 @@ __import_dll("kernel32.dll") void *CreateFileA(const char *path, unsigned access
 __import_dll("kernel32.dll") int CloseHandle(void *h);
 __import_dll("kernel32.dll") void *VirtualAlloc(void *addr, unsigned long size, unsigned type, unsigned prot);
 __import_dll("kernel32.dll") void ExitProcess(unsigned code);
+__import_dll("kernel32.dll") int SetFilePointerEx(void *h, long off, long *newpos, unsigned whence);
+__import_dll("kernel32.dll") int DeleteFileA(const char *path);
+__import_dll("kernel32.dll") void GetSystemTimeAsFileTime(unsigned long *ft);
+__import_dll("kernel32.dll") unsigned GetEnvironmentVariableA(const char *name, char *buf, unsigned size);
 
 static void *handle_of(long fd)
 {
@@ -175,6 +217,27 @@ void *fcc_sys_alloc(unsigned long n)
 	return VirtualAlloc(0, n, 0x3000, 4);
 }
 
+long fcc_sys_seek(long fd, long off, int whence)
+{
+	long pos = 0;
+	if (!SetFilePointerEx(handle_of(fd), off, &pos, (unsigned)whence))
+		return -1;
+	return pos;
+}
+
+int fcc_sys_remove(const char *path)
+{
+	return DeleteFileA(path) ? 0 : -1;
+}
+
+long fcc_sys_time_ns(void)
+{
+	unsigned long ft = 0;
+	GetSystemTimeAsFileTime(&ft);
+	/* 100 ns ticks since 1601 -> ns since 1970 */
+	return ((long)ft - 116444736000000000L) * 100L;
+}
+
 void fcc_sys_exit(int status)
 {
 	ExitProcess((unsigned)status);
@@ -184,4 +247,38 @@ void fcc_sys_exit(int status)
 
 #else
 #error "unsupported target operating system"
+#endif
+
+/* ---- environment ---- */
+
+#if defined(_WIN32)
+static char envbuf[4096];
+
+char *fcc_sys_getenv(const char *name)
+{
+	unsigned n = GetEnvironmentVariableA(name, envbuf, sizeof envbuf);
+	if (n == 0 || n >= sizeof envbuf)
+		return 0;
+	return envbuf;
+}
+#else
+char **__fcc_environ;
+
+char *fcc_sys_getenv(const char *name)
+{
+	char **e;
+	unsigned long n = 0;
+	if (!__fcc_environ)
+		return 0;
+	while (name[n])
+		n++;
+	for (e = __fcc_environ; *e; e++) {
+		unsigned long i = 0;
+		while (i < n && (*e)[i] == name[i])
+			i++;
+		if (i == n && (*e)[n] == '=')
+			return *e + n + 1;
+	}
+	return 0;
+}
 #endif
