@@ -61,13 +61,32 @@ fcc -ffreestanding -Ttext 0x100000 --format=bin -e _start kernel.c -o kernel.bin
   構造体は隠しポインタ。可変長引数は `va_list = char *` で素直に扱える。
 * インポート関数 (`__import_dll`) は Microsoft x64 規約で IAT 経由に呼ぶ。
 * 全仮想レジスタをスタックに置く素朴なコード生成で、最適化パスは存在しません。
+* 浮動小数点値は IR 上ではビットパターンとして 64 ビットレジスタに載り、演算の間だけ xmm0/xmm1 に移します。
 * `long` は全ターゲットで 64 ビット (LP64)。
+
+## 対応している言語機能
+
+C99 のほぼ全体に加え、次を扱えます。
+
+* `float` / `double` (SSE。`long double` は `double` と同じ扱い)、浮動小数点の定数畳み込み
+* ビットフィールド (GCC 互換のレイアウト)、`#pragma pack`、`__attribute__((packed))`
+* ローカルの可変長配列 (最外次元のみ可変。領域は関数を抜けるまで解放されない)
+* 複合リテラル、指示付き初期化、匿名 struct/union
+* GNU 拡張: 文式 `({ ... })`、`typeof`、`case a ... b:`、`__func__`
+* `__COUNTER__` / `__DATE__` / `__TIME__`
+
+標準ライブラリ (`lib/` のヘッダ): `assert`, `ctype`, `errno`, `float`, `limits`, `math`, `setjmp`,
+`stdarg`, `stdbool`, `stddef`, `stdint`, `stdio` (printf / scanf 系、ファイル入出力、`%f %e %g`),
+`stdlib`, `string`, `time`。
 
 ## 制限
 
-* 浮動小数点 (`float` / `double`)、ビットフィールド、VLA、複素数は未対応。
-* ターゲットは x86-64 のみ (macOS の arm64 は非対応)。
-* Windows / macOS 向け出力は生成と構造検証のみで、実機での実行は未確認です。
+* ターゲットは x86-64 のみ (macOS の arm64 や Linux/Windows の arm64 向けコード生成は非対応)。
+* `_Complex`、インラインアセンブラ (`asm`)、K&R 形式の関数定義は未対応
+  (アセンブラ相当は `__builtin_emit` で生バイトを埋め込めます)。
+* 可変長配列は最外次元のみ、typedef・構造体メンバ・仮引数には使えません。
+* インポート関数 (`__import_dll`) の `float` / `double` 引数と構造体の値渡しは未対応。
+* Windows / macOS 向け出力は CI の実機ランナーで検証する構成ですが、ローカルでは構造検証までです。
 
 ## テスト
 
