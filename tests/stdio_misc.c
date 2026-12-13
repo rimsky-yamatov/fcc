@@ -9,10 +9,10 @@ int main(void) {
 	printf("%d: %d %d %x %ld %.2f %.2f %s %c\n", n, a, b, x, l, d, f, w, c);
 	n = sscanf("key=42;rest", "key=%d;%s", &a, w); printf("%d %d %s\n", n, a, w);
 	n = sscanf("abc", "%d", &a); printf("%d\n", n);
-	fp = fopen("/tmp/fcc_stdio_test.txt", "w");
+	fp = fopen("fcc_stdio_test.txt", "w");
 	fprintf(fp, "line one\nline two %d\nlast", 3);
 	fclose(fp);
-	fp = fopen("/tmp/fcc_stdio_test.txt", "r");
+	fp = fopen("fcc_stdio_test.txt", "r");
 	fgets(line, sizeof line, fp); printf("%s", line);
 	pos = ftell(fp); printf("pos %ld\n", pos);
 	fgets(line, sizeof line, fp); printf("%s", line);
@@ -20,7 +20,7 @@ int main(void) {
 	fseek(fp, -4, SEEK_END); fgets(line, sizeof line, fp); printf("[%s]\n", line);
 	rewind(fp); { int c1 = getc(fp); int c2 = getc(fp); printf("%c%c\n", c1, c2); }
 	fclose(fp);
-	printf("removed %d\n", remove("/tmp/fcc_stdio_test.txt"));
+	printf("removed %d\n", remove("fcc_stdio_test.txt"));
 	printf("%s\n", getenv("FCC_NOT_SET") ? "set" : "unset");
 	return 0;
 }

@@ -41,7 +41,9 @@ func TestRunPrograms(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := exec.Command(exe).Output()
+		cmd := exec.Command(exe)
+		cmd.Dir = t.TempDir() // programs may create scratch files in their working directory
+		got, err := cmd.Output()
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
