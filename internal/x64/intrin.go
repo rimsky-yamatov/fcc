@@ -49,6 +49,18 @@ func (fc *fn) intrinsic(in *ir.Instr) error {
 		a.b(0xF2, 0x0F, 0x51, 0xC0) // sqrtsd xmm0, xmm0
 		fc.fromXmm0(8)
 		fc.store(in.Dst, rax)
+	case "frame":
+		a.b(0x48, 0x89, 0xE8) // mov rax, rbp
+		fc.store(in.Dst, rax)
+	case "jump":
+		// jump(bp, sp, ip, val): continue at ip with the given frame, rax = val
+		fc.load(rsi, in.Args[0].V)
+		fc.load(rdx, in.Args[1].V)
+		fc.load(rcx, in.Args[2].V)
+		fc.load(rax, in.Args[3].V)
+		a.b(0x48, 0x89, 0xF5) // mov rbp, rsi
+		a.b(0x48, 0x89, 0xD4) // mov rsp, rdx
+		a.b(0xFF, 0xE1)       // jmp rcx
 	case "setsp":
 		fc.load(rax, in.Args[0].V)
 		a.b(0x48, 0x89, 0xC4) // mov rsp, rax
