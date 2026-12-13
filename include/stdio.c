@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <fcc_sys.h>
+#include <ctype.h>
+#include <errno.h>
 
 struct _fcc_file {
 	long fd;
@@ -769,6 +771,339 @@ int snprintf(char *buf, size_t n, const char *fmt, ...)
 	int r;
 	va_start(ap, fmt);
 	r = vsnprintf(buf, n, fmt, ap);
+	va_end(ap);
+	return r;
+}
+
+/* ---- positioning and files ---- */
+
+long ftell(FILE *f)
+{
+	long pos;
+	init_streams();
+	flush_one(f);
+	pos = fcc_sys_seek(f->fd, 0, SEEK_CUR);
+	if (pos < 0)
+		return -1;
+	pos -= f->rlen - f->rpos;
+	if (f->unget)
+		pos--;
+	return pos;
+}
+
+int fseek(FILE *f, long off, int whence)
+{
+	init_streams();
+	flush_one(f);
+	if (whence == SEEK_CUR)
+		off -= (f->rlen - f->rpos) + (f->unget ? 1 : 0);
+	f->rpos = f->rlen = 0;
+	f->unget = 0;
+	f->eof = 0;
+	return fcc_sys_seek(f->fd, off, whence) < 0 ? -1 : 0;
+}
+
+void rewind(FILE *f)
+{
+	fseek(f, 0, SEEK_SET);
+	f->err = 0;
+}
+
+int remove(const char *path) { return fcc_sys_remove(path); }
+
+int setvbuf(FILE *f, char *buf, int mode, size_t size)
+{
+	(void)buf;
+	(void)size;
+	f->line_buffered = mode == _IOLBF || mode == _IONBF;
+	return 0;
+}
+
+static const char *const error_names[] = {
+	"Success", "Operation not permitted", "No such file or directory",
+};
+
+void perror(const char *msg)
+{
+	const char *text = errno >= 0 && errno < 3 ? error_names[errno] : "Error";
+	if (msg && *msg)
+		fprintf(stderr, "%s: ", msg);
+	fprintf(stderr, "%s\n", text);
+}
+
+/* ---- formatted input ---- */
+
+struct source {
+	const char *str;
+	FILE *file;
+	int count;
+};
+
+static int src_get(struct source *s)
+{
+	int c;
+	if (s->file)
+		c = fgetc(s->file);
+	else if (*s->str)
+		c = (unsigned char)*s->str++;
+	else
+		c = EOF;
+	if (c != EOF)
+		s->count++;
+	return c;
+}
+
+static void src_unget(struct source *s, int c)
+{
+	if (c == EOF)
+		return;
+	s->count--;
+	if (s->file)
+		ungetc(c, s->file);
+	else
+		s->str--;
+}
+
+static int scan_space(struct source *s)
+{
+	int c;
+	do
+		c = src_get(s);
+	while (c != EOF && isspace(c));
+	src_unget(s, c);
+	return c;
+}
+
+static int scan_integer(struct source *s, int base, int width, int is_signed, unsigned long *out)
+{
+	unsigned long v = 0;
+	int neg = 0, n = 0, c;
+	scan_space(s);
+	c = src_get(s);
+	if ((c == '+' || c == '-') && width > 1) {
+		neg = c == '-';
+		c = src_get(s);
+		width--;
+	}
+	if ((base == 0 || base == 16) && c == '0' && width > 1) {
+		int d = src_get(s);
+		if (d == 'x' || d == 'X') {
+			base = 16;
+			c = src_get(s);
+			width -= 2;
+		} else {
+			src_unget(s, d);
+			if (base == 0)
+				base = 8;
+		}
+	} else if (base == 0) {
+		base = 10;
+	}
+	while (c != EOF && width > 0) {
+		int d;
+		if (c >= '0' && c <= '9')
+			d = c - '0';
+		else if (c >= 'a' && c <= 'f')
+			d = c - 'a' + 10;
+		else if (c >= 'A' && c <= 'F')
+			d = c - 'A' + 10;
+		else
+			break;
+		if (d >= base)
+			break;
+		v = v * (unsigned long)base + (unsigned long)d;
+		n++;
+		width--;
+		c = src_get(s);
+	}
+	src_unget(s, c);
+	if (n == 0)
+		return 0;
+	*out = neg ? -v : v;
+	(void)is_signed;
+	return 1;
+}
+
+static int scan_double(struct source *s, int width, double *out)
+{
+	char buf[128];
+	int n = 0, c;
+	scan_space(s);
+	c = src_get(s);
+	while (c != EOF && n < 126 && width-- > 0 &&
+	       (isdigit(c) || c == '+' || c == '-' || c == '.' || c == 'e' || c == 'E')) {
+		buf[n++] = (char)c;
+		c = src_get(s);
+	}
+	src_unget(s, c);
+	if (n == 0)
+		return 0;
+	buf[n] = 0;
+	*out = strtod(buf, 0);
+	return 1;
+}
+
+static int do_scan(struct source *s, const char *fmt, va_list ap)
+{
+	int assigned = 0;
+	for (; *fmt; fmt++) {
+		int suppress = 0, width = 0x7fffffff, lng = 0, c;
+		if (isspace((unsigned char)*fmt)) {
+			scan_space(s);
+			continue;
+		}
+		if (*fmt != '%') {
+			c = src_get(s);
+			if (c != (unsigned char)*fmt) {
+				src_unget(s, c);
+				return assigned ? assigned : (c == EOF ? EOF : 0);
+			}
+			continue;
+		}
+		fmt++;
+		if (*fmt == '*') {
+			suppress = 1;
+			fmt++;
+		}
+		if (*fmt >= '0' && *fmt <= '9') {
+			width = 0;
+			while (*fmt >= '0' && *fmt <= '9')
+				width = width * 10 + (*fmt++ - '0');
+		}
+		for (;; fmt++) {
+			if (*fmt == 'l' || *fmt == 'z' || *fmt == 'j' || *fmt == 't')
+				lng = 2;
+			else if (*fmt == 'h')
+				lng = lng == -1 ? -2 : -1;
+			else
+				break;
+		}
+		switch (*fmt) {
+		case 'd': case 'i': case 'u': case 'x': case 'X': case 'o': {
+			unsigned long v;
+			int base = *fmt == 'x' || *fmt == 'X' ? 16 : *fmt == 'o' ? 8 : *fmt == 'i' ? 0 : 10;
+			if (!scan_integer(s, base, width, *fmt == 'd' || *fmt == 'i', &v))
+				return assigned ? assigned : (scan_space(s) == EOF ? EOF : 0);
+			if (!suppress) {
+				if (lng == 2)
+					*va_arg(ap, unsigned long *) = v;
+				else if (lng == -1)
+					*va_arg(ap, unsigned short *) = (unsigned short)v;
+				else if (lng == -2)
+					*va_arg(ap, unsigned char *) = (unsigned char)v;
+				else
+					*va_arg(ap, unsigned int *) = (unsigned int)v;
+				assigned++;
+			}
+			break;
+		}
+		case 'f': case 'e': case 'g': case 'E': case 'G': {
+			double d;
+			if (!scan_double(s, width, &d))
+				return assigned ? assigned : (scan_space(s) == EOF ? EOF : 0);
+			if (!suppress) {
+				if (lng == 2)
+					*va_arg(ap, double *) = d;
+				else
+					*va_arg(ap, float *) = (float)d;
+				assigned++;
+			}
+			break;
+		}
+		case 'c': {
+			char *dst = suppress ? 0 : va_arg(ap, char *);
+			int n = width == 0x7fffffff ? 1 : width;
+			while (n-- > 0) {
+				c = src_get(s);
+				if (c == EOF)
+					return assigned ? assigned : EOF;
+				if (dst)
+					*dst++ = (char)c;
+			}
+			if (!suppress)
+				assigned++;
+			break;
+		}
+		case 's': {
+			char *dst = suppress ? 0 : va_arg(ap, char *);
+			int n = 0;
+			scan_space(s);
+			c = src_get(s);
+			if (c == EOF)
+				return assigned ? assigned : EOF;
+			while (c != EOF && !isspace(c) && n < width) {
+				if (dst)
+					dst[n] = (char)c;
+				n++;
+				c = src_get(s);
+			}
+			src_unget(s, c);
+			if (dst)
+				dst[n] = 0;
+			if (!suppress)
+				assigned++;
+			break;
+		}
+		case '%':
+			c = src_get(s);
+			if (c != '%') {
+				src_unget(s, c);
+				return assigned;
+			}
+			break;
+		default:
+			return assigned;
+		}
+	}
+	return assigned;
+}
+
+int vsscanf(const char *str, const char *fmt, va_list ap)
+{
+	struct source s;
+	s.str = str;
+	s.file = 0;
+	s.count = 0;
+	return do_scan(&s, fmt, ap);
+}
+
+int vfscanf(FILE *f, const char *fmt, va_list ap)
+{
+	struct source s;
+	s.str = 0;
+	s.file = f;
+	s.count = 0;
+	return do_scan(&s, fmt, ap);
+}
+
+int vscanf(const char *fmt, va_list ap) { return vfscanf(stdin, fmt, ap); }
+
+int sscanf(const char *str, const char *fmt, ...)
+{
+	va_list ap;
+	int r;
+	va_start(ap, fmt);
+	r = vsscanf(str, fmt, ap);
+	va_end(ap);
+	return r;
+}
+
+int fscanf(FILE *f, const char *fmt, ...)
+{
+	va_list ap;
+	int r;
+	va_start(ap, fmt);
+	r = vfscanf(f, fmt, ap);
+	va_end(ap);
+	return r;
+}
+
+int scanf(const char *fmt, ...)
+{
+	va_list ap;
+	int r;
+	va_start(ap, fmt);
+	r = vfscanf(stdin, fmt, ap);
 	va_end(ap);
 	return r;
 }
