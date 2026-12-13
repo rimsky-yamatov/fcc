@@ -31,6 +31,8 @@ type PP struct {
 	once   map[string]bool
 	cond   []condState
 	depth  int
+	// counter backs __COUNTER__.
+	counter int
 }
 
 // New creates a preprocessor that resolves includes through loader.

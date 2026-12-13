@@ -2,9 +2,12 @@ package pp
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/rimsky-yamatov/fcc/internal/lex"
 )
+
+var buildTime = time.Now()
 
 // expandAll fully macro-expands toks.
 func (p *PP) expandAll(in []lex.Token) ([]lex.Token, error) {
@@ -20,6 +23,19 @@ func (p *PP) expandAll(in []lex.Token) ([]lex.Token, error) {
 		switch t.Text {
 		case "__LINE__":
 			t.Kind, t.Text = lex.Number, strconv.Itoa(t.Line)
+			out = append(out, t)
+			continue
+		case "__COUNTER__":
+			t.Kind, t.Text = lex.Number, strconv.Itoa(p.counter)
+			p.counter++
+			out = append(out, t)
+			continue
+		case "__DATE__":
+			t.Kind, t.Str, t.Text = lex.String, []byte(buildTime.Format("Jan _2 2006")), strconv.Quote(buildTime.Format("Jan _2 2006"))
+			out = append(out, t)
+			continue
+		case "__TIME__":
+			t.Kind, t.Str, t.Text = lex.String, []byte(buildTime.Format("15:04:05")), strconv.Quote(buildTime.Format("15:04:05"))
 			out = append(out, t)
 			continue
 		case "__FILE__":
