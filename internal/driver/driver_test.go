@@ -35,7 +35,7 @@ func canRun(t *testing.T) Config {
 
 func TestRunPrograms(t *testing.T) {
 	cfg := canRun(t)
-	for _, name := range []string{"hello", "features", "algo", "float", "printf_float", "bitfield", "vla", "gnu", "pack"} {
+	for _, name := range []string{"hello", "features", "algo", "float", "printf_float", "bitfield", "vla", "gnu", "pack", "stdio_misc"} {
 		exe := build(t, filepath.Join("..", "..", "tests", name+".c"), cfg)
 		want, err := os.ReadFile(filepath.Join("..", "..", "tests", name+".expected"))
 		if err != nil {

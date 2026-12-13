@@ -1,0 +1,11 @@
+8: 12 -7 ff 123456789012 3.50 22.50 word Z
+2 42 rest
+0
+line one
+pos 9
+line two 3
+one
+[last]
+li
+removed 0
+unset
