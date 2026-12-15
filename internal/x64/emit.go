@@ -123,13 +123,14 @@ func (fc *fn) instr(in *ir.Instr) error {
 		a.leaRegMem(rax, fc.slotDisp(in.Idx)+int32(in.A.N))
 		fc.store(in.Dst, rax)
 	case ir.OpParam:
-		a.leaRegMem(rax, int32(16+in.A.N))
+		a.leaRegMem(rax, int32(-fc.homeEnd+in.A.N))
 		fc.store(in.Dst, rax)
+	case ir.OpVaStart:
+		fc.vaStart(in)
 	case ir.OpGlobal:
 		fc.globalAddr(in)
 	case ir.OpRet:
-		fc.load(rax, in.A)
-		fc.epilogue()
+		fc.ret(in)
 	case ir.OpJmp:
 		fc.jump([]byte{0xE9}, in.Lbl)
 	case ir.OpJz, ir.OpJnz:

@@ -14,15 +14,14 @@ func (c *cg) emitEntry() {
 	switch c.opt.OS {
 	case "windows":
 		a.b(0x48, 0x83, 0xE4, 0xF0) // and rsp, -16
-		a.b(0x6A, 0x00, 0x6A, 0x00) // push 0; push 0  (argc, argv)
+		a.b(0x48, 0x83, 0xEC, 0x20) // sub rsp, 32 (shadow space)
+		a.b(0x31, 0xC9, 0x31, 0xD2) // xor ecx, ecx; xor edx, edx
 		c.callStart()
 		a.b(0xCC)
 	default:
-		a.b(0x48, 0x89, 0xE0)       // mov rax, rsp
-		a.b(0x48, 0x83, 0xE4, 0xF0) // and rsp, -16
-		a.b(0x48, 0x8D, 0x48, 0x08) // lea rcx, [rax+8]
-		a.b(0x51)                   // push rcx        (argv)
-		a.b(0xFF, 0x30)             // push qword [rax] (argc)
+		a.b(0x48, 0x8B, 0x3C, 0x24)       // mov rdi, [rsp]      (argc)
+		a.b(0x48, 0x8D, 0x74, 0x24, 0x08) // lea rsi, [rsp+8]    (argv)
+		a.b(0x48, 0x83, 0xE4, 0xF0)       // and rsp, -16
 		c.callStart()
 		a.b(0x89, 0xC7) // mov edi, eax
 		if c.opt.OS == "darwin" {
@@ -37,6 +36,6 @@ func (c *cg) emitEntry() {
 func (c *cg) callStart() {
 	a := &c.a
 	a.b(0xE8)
-	c.img.Relocs = append(c.img.Relocs, link.Reloc{Sect: link.Text, Off: int64(a.pos()), Sym: startSym, Kind: link.Rel32})
+	c.img.Relocs = append(c.img.Relocs, link.Reloc{Sect: link.Text, Off: int64(a.pos()), Sym: startSym, Kind: c.relCall()})
 	a.i32(0)
 }

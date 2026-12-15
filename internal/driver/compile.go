@@ -38,7 +38,7 @@ func (c *compiler) translate(f *pp.File, weak bool) (map[string]bool, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := irgen.Generate(c.mod, unit, irgen.Options{ID: c.tus, Weak: weak}); err != nil {
+	if err := irgen.Generate(c.mod, unit, irgen.Options{ID: c.tus, Weak: weak, OS: c.cfg.OS}); err != nil {
 		return nil, err
 	}
 	return p.LibHeaders, nil

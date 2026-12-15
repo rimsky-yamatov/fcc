@@ -36,6 +36,14 @@ type fn struct {
 	frame   int64
 	labels  map[int]int
 	fixups  []fixup
+
+	homeEnd    int64 // frame offset of the end of the parameter home area
+	retBuf     int64 // frame offset of the buffer for register-returned aggregates
+	saveArea   int64 // frame offset of the System V register save area
+	namedGP    int
+	namedFP    int
+	namedStack int64
+	namedPos   int
 }
 
 func newFn(c *cg, f *ir.Func) *fn {
@@ -44,6 +52,17 @@ func newFn(c *cg, f *ir.Func) *fn {
 	for _, s := range f.Slots {
 		cur = alignUp(cur+s.Size, s.Align)
 		fc.slotOff = append(fc.slotOff, cur)
+	}
+	cur = alignUp(cur, 8)
+	cur = alignUp(cur+f.ParamBytes, 8)
+	fc.homeEnd = cur
+	if f.Ret.Size > 0 && !retInMemory(c.opt.OS == "windows", f.Ret) {
+		cur = alignUp(cur+16, 16)
+		fc.retBuf = cur
+	}
+	if f.Variadic && c.opt.OS != "windows" {
+		cur = alignUp(cur+176, 16)
+		fc.saveArea = cur
 	}
 	fc.regBase = alignUp(cur, 8)
 	fc.frame = alignUp(fc.regBase+8*int64(f.NRegs)+8, 16)
@@ -85,6 +104,7 @@ func (fc *fn) prologue() {
 		a.i32(int32(-off))
 	}
 	a.subRspImm(int32(fc.frame))
+	fc.homeParams()
 }
 
 func (fc *fn) epilogue() {
