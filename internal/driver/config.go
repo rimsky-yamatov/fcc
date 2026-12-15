@@ -18,6 +18,7 @@ type Config struct {
 
 	Freestanding bool
 	EmitIR       bool // write the IR as text instead of an executable
+	Object       bool // write a relocatable object (ELF) instead of an executable
 }
 
 // HostOS returns the target name of the running system.

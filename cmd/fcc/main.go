@@ -21,6 +21,7 @@ options:
   -I DIR             add DIR to the include search path
   -D NAME[=VALUE]    define a macro
   -S                 write the intermediate representation as text
+  -c                 write a relocatable ELF object (linux) for linking with other C code
   -ffreestanding     bare-metal mode: no start-up code, no operating system
   -e SYMBOL          entry point symbol (freestanding mode, default _start)
   -Ttext ADDR        load address (ELF and flat binary)
@@ -68,6 +69,8 @@ func main() {
 			return
 		case a == "-S":
 			cfg.EmitIR = true
+		case a == "-c":
+			cfg.Object = true
 		case a == "-ffreestanding":
 			cfg.Freestanding = true
 		case strings.HasPrefix(a, "-o"):

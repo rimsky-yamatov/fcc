@@ -6,6 +6,7 @@ import (
 
 	"github.com/rimsky-yamatov/fcc/internal/bin"
 	"github.com/rimsky-yamatov/fcc/internal/elf"
+	"github.com/rimsky-yamatov/fcc/internal/elfobj"
 	"github.com/rimsky-yamatov/fcc/internal/link"
 	"github.com/rimsky-yamatov/fcc/internal/macho"
 	"github.com/rimsky-yamatov/fcc/internal/pe"
@@ -31,6 +32,8 @@ func defaultOutput(cfg *Config) string {
 		return cfg.Output
 	}
 	switch cfg.Format {
+	case "obj":
+		return "a.o"
 	case "pe":
 		return "a.exe"
 	case "bin":
@@ -42,6 +45,8 @@ func defaultOutput(cfg *Config) string {
 func writeImage(cfg *Config, img *link.Image) error {
 	out := defaultOutput(cfg)
 	switch cfg.Format {
+	case "obj":
+		return output(out, elfobj.Write(img), false)
 	case "elf":
 		data, err := elf.Write(img, cfg.Base)
 		if err != nil {

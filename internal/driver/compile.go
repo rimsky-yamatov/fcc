@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
+	"strings"
 
 	"github.com/rimsky-yamatov/fcc/internal/ir"
 	"github.com/rimsky-yamatov/fcc/internal/irgen"
@@ -60,6 +62,9 @@ func (c *compiler) buildModule() error {
 			pending[k] = true
 		}
 	}
+	if c.cfg.Object {
+		return nil
+	}
 	if !c.cfg.Freestanding {
 		pending["start"] = true
 		pending["fcc_sys"] = true
@@ -104,6 +109,15 @@ func Compile(cfg Config) error {
 	if cfg.Format == "" {
 		cfg.Format = DefaultFormat(cfg.OS)
 	}
+	if cfg.Object {
+		cfg.Format = "obj"
+		if cfg.OS != "linux" {
+			return fmt.Errorf("object output is only supported for the linux target")
+		}
+		if cfg.Output == "" && len(cfg.Inputs) == 1 {
+			cfg.Output = strings.TrimSuffix(cfg.Inputs[0], filepath.Ext(cfg.Inputs[0])) + ".o"
+		}
+	}
 	if len(cfg.Inputs) == 0 {
 		return fmt.Errorf("no input files")
 	}
@@ -114,7 +128,7 @@ func Compile(cfg Config) error {
 	if cfg.EmitIR {
 		return output(cfg.Output, []byte(c.mod.String()), false)
 	}
-	img, err := x64.Generate(c.mod, x64.Options{OS: cfg.OS, Freestanding: cfg.Freestanding, Entry: cfg.Entry})
+	img, err := x64.Generate(c.mod, x64.Options{OS: cfg.OS, Freestanding: cfg.Freestanding, Entry: cfg.Entry, Object: cfg.Object})
 	if err != nil {
 		return err
 	}
