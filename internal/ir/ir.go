@@ -74,13 +74,38 @@ const (
 	OpCvtFI
 	OpCvtFF
 	OpAlloca
+	OpVaStart
 )
 
-// Arg is a call argument. Size is zero for an 8-byte scalar slot, otherwise
-// the byte size of an aggregate whose address is in V.
-type Arg struct {
-	V    Val
+// Class is the System V argument class of one eightbyte.
+type Class uint8
+
+const (
+	ClassNone Class = iota
+	ClassInt
+	ClassSSE
+	ClassMem
+)
+
+// Param describes the ABI-relevant shape of a parameter or result.
+type Param struct {
+	// Size is the byte size of an aggregate, zero for scalars.
 	Size int64
+	// Float marks a scalar floating-point value of FSize bytes.
+	Float bool
+	FSize int64
+	// Cls holds the System V classes of the (at most two) eightbytes of an
+	// aggregate; ClassMem in Cls[0] means it is passed in memory.
+	Cls [2]Class
+}
+
+// Arg is a call argument. Aggregates carry their address in V.
+type Arg struct {
+	V Val
+	Param
+	// Hidden marks the pointer to the result buffer of a function that
+	// returns an aggregate.
+	Hidden bool
 }
 
 // Instr is one IR instruction.
@@ -94,8 +119,12 @@ type Instr struct {
 	Sym    string // global/function/intrinsic name
 	Idx    int    // frame slot (1-based) for OpLocal
 	Args   []Arg
-	Import bool // OpCall: callee is an imported (Microsoft x64) function
+	Import bool // OpCall: callee is an imported function (called through the IAT)
 	Direct bool // OpCall: Sym names the callee, otherwise A holds its address
+	// Ret describes the result of a call (Size > 0: aggregate, Float: xmm0).
+	Ret Param
+	// Variadic is set for calls of variadic or unprototyped functions.
+	Variadic bool
 }
 
 // Slot is a frame-allocated object.
@@ -110,6 +139,17 @@ type Func struct {
 	Slots  []Slot
 	NRegs  int
 	Weak   bool
+	// Local marks internal-linkage functions.
+	Local bool
+
+	// ABI signature. Params lists the named parameters in order (the hidden
+	// result pointer, if any, comes first with Hidden semantics); ParamBytes
+	// is the size of the home area their values are copied into.
+	Params     []Param
+	Ret        Param
+	HiddenRet  bool
+	Variadic   bool
+	ParamBytes int64
 }
 
 // Reloc asks for the address of Sym plus Addend to be stored at Off.
@@ -127,6 +167,7 @@ type Global struct {
 	Data   []byte
 	Relocs []Reloc
 	Weak   bool
+	Local  bool
 }
 
 // Module is a whole program.
