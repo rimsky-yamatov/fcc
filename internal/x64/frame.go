@@ -15,6 +15,7 @@ type Options struct {
 }
 
 type cg struct {
+	obj     bool // relocatable object output
 	a       asm
 	opt     Options
 	mod     *ir.Module

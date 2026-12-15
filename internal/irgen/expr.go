@@ -64,10 +64,7 @@ func (f *fgen) expr(e *ast.Expr) ir.Val {
 	case ast.ECast:
 		return f.cast(f.expr(e.L), e.L.Type, e.Type)
 	case ast.EVaStart:
-		ap := f.addr(e.L)
-		last := f.addr(e.R)
-		f.store(ap, f.addOff(last, types.AlignUp(e.R.Type.Size(), 8)), types.PtrTo(types.CharT))
-		return ir.I(0)
+		return f.vaStart(e)
 	case ast.EVaArg:
 		return f.vaArg(e)
 	case ast.EBuiltin:

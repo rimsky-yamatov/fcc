@@ -15,6 +15,10 @@ const (
 	Rel32 RelKind = iota
 	// Abs64 stores a 64-bit absolute address.
 	Abs64
+	// PLT32 is a Rel32 call to a symbol that may live elsewhere (objects).
+	PLT32
+	// GOTPCREL loads the address of a symbol through the GOT (objects).
+	GOTPCREL
 )
 
 // Section identifies where a relocation lives.
@@ -85,7 +89,7 @@ func (img *Image) Apply(textVA, dataVA uint64, iat func(name string) (uint64, bo
 			buf, base = img.Data, dataVA
 		}
 		switch r.Kind {
-		case Rel32:
+		case Rel32, PLT32:
 			p := base + uint64(r.Off)
 			d := int64(s) - int64(p+4)
 			if d != int64(int32(d)) {

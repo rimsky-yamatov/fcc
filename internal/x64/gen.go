@@ -82,3 +82,11 @@ func (c *cg) emitOrder() []*ir.Func {
 	}
 	return out
 }
+
+// relCall is the relocation kind for call instructions.
+func (c *cg) relCall() link.RelKind {
+	if c.obj {
+		return link.PLT32
+	}
+	return link.Rel32
+}

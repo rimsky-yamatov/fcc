@@ -91,3 +91,33 @@ func (a *asm) addRspImm(n int32) {
 		a.i32(n)
 	}
 }
+
+// movRegBase loads 8 bytes from [base+disp] (base must not be rsp or r12).
+func (a *asm) movRegBase(r, base int, disp int32) {
+	a.b(rexW(r, base), 0x8B, 0x80|byte(r&7)<<3|byte(base&7))
+	a.i32(disp)
+}
+
+// movBaseReg stores a register to [base+disp].
+func (a *asm) movBaseReg(base int, disp int32, r int) {
+	a.b(rexW(r, base), 0x89, 0x80|byte(r&7)<<3|byte(base&7))
+	a.i32(disp)
+}
+
+// movqXmmBase loads 8 bytes from [base+disp] into xmm n.
+func (a *asm) movqXmmBase(n, base int, disp int32) {
+	a.b(0xF3, 0x0F, 0x7E, 0x80|byte(n)<<3|byte(base&7))
+	a.i32(disp)
+}
+
+// movqBaseXmm stores the low 8 bytes of xmm n to [base+disp].
+func (a *asm) movqBaseXmm(base int, disp int32, n int) {
+	a.b(0x66, 0x0F, 0xD6, 0x80|byte(n)<<3|byte(base&7))
+	a.i32(disp)
+}
+
+// movupsMemXmm stores xmm n (16 bytes) to [rbp+disp].
+func (a *asm) movupsMemXmm(disp int32, n int) {
+	a.b(0x0F, 0x11, 0x85|byte(n)<<3)
+	a.i32(disp)
+}

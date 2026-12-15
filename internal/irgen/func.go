@@ -18,7 +18,8 @@ type fgen struct {
 }
 
 func (g *gen) function(fn *ast.Func) *ir.Func {
-	f := &ir.Func{Name: fn.Sym.Link, Weak: g.opt.Weak && !fn.Sym.Static}
+	f := &ir.Func{Name: fn.Sym.Link, Weak: g.opt.Weak && !fn.Sym.Static, Local: fn.Sym.Static}
+	g.signature(f, fn)
 	fg := &fgen{g: g, f: f, fn: fn, labels: map[string]int{}, cases: map[*ast.Stmt]int{}}
 	fg.stmt(fn.Body)
 	fg.emit(ir.Instr{Op: ir.OpRet, A: ir.I(0)})

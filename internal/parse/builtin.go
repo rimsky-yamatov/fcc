@@ -60,7 +60,7 @@ func (p *parser) builtinCall(t lex.Token) *ast.Expr {
 		p.expect(",")
 		s := p.assignExpr()
 		p.expect(")")
-		return p.assign(d, s, t)
+		return &ast.Expr{Op: ast.EBuiltin, Name: "va_copy", Type: types.VoidT, Args: []*ast.Expr{d, s}, Line: t.Line}
 	case "__builtin_expect":
 		p.expect("(")
 		v := p.assignExpr()

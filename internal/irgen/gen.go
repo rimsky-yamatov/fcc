@@ -14,6 +14,8 @@ type Options struct {
 	ID int
 	// Weak marks external definitions as overridable (library code).
 	Weak bool
+	// OS selects the calling convention details (linux, windows, darwin).
+	OS string
 }
 
 type gen struct {

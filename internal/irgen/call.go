@@ -9,17 +9,18 @@ import (
 func (f *fgen) call(e *ast.Expr) ir.Val {
 	in := ir.Instr{Op: ir.OpCall}
 	var tmp ir.Val
+	if e.Type.IsRecord() || e.Type.IsFloat() {
+		in.Ret = classify(e.Type)
+	}
+	if ft := e.L.Type; ft.IsPtr() && ft.Elem.Kind == types.Func {
+		in.Variadic = ft.Elem.Variadic
+	}
 	if e.Type.IsRecord() {
-		tmp = f.tempFor(e.Type)
-		in.Args = append(in.Args, ir.Arg{V: tmp})
+		tmp = f.slotAddr(f.slot(max64(e.Type.Size(), 16), max64(e.Type.Align(), 8)), 0)
+		in.Args = append(in.Args, ir.Arg{V: tmp, Hidden: true})
 	}
 	for _, a := range e.Args {
-		v := f.expr(a)
-		if a.Type.IsRecord() {
-			in.Args = append(in.Args, ir.Arg{V: v, Size: a.Type.Size()})
-		} else {
-			in.Args = append(in.Args, ir.Arg{V: v})
-		}
+		in.Args = append(in.Args, ir.Arg{V: f.expr(a), Param: classify(a.Type)})
 	}
 	callee := e.L
 	if callee.Op == ast.EAddr && callee.L.Op == ast.ESym && callee.L.Sym.Kind == ast.SymFunc {
@@ -51,6 +52,8 @@ func (f *fgen) call(e *ast.Expr) ir.Val {
 
 func (f *fgen) builtin(e *ast.Expr) ir.Val {
 	switch e.Name {
+	case "va_copy":
+		return f.vaCopy(e)
 	case "emit":
 		f.emit(ir.Instr{Op: ir.OpIntrin, Sym: "emit", A: ir.I(e.Val)})
 		return ir.I(0)
@@ -74,4 +77,11 @@ func (f *fgen) builtin(e *ast.Expr) ir.Val {
 		return ir.I(0)
 	}
 	return ir.R(in.Dst)
+}
+
+func max64(a, b int64) int64 {
+	if a > b {
+		return a
+	}
+	return b
 }

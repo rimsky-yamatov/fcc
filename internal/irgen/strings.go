@@ -14,7 +14,7 @@ func (g *gen) strGlobal(s []byte) string {
 	g.nstr++
 	name := fmt.Sprintf(".str.%d.%d", g.opt.ID, g.nstr)
 	data := append(append([]byte(nil), s...), 0)
-	g.mod.Globals = append(g.mod.Globals, &ir.Global{Name: name, Size: int64(len(data)), Align: 1, Data: data})
+	g.mod.Globals = append(g.mod.Globals, &ir.Global{Name: name, Size: int64(len(data)), Align: 1, Data: data, Local: true})
 	g.strs[string(s)] = name
 	return name
 }

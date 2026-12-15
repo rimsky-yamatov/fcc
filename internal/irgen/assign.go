@@ -60,15 +60,3 @@ func (f *fgen) incDec(e *ast.Expr) ir.Val {
 	}
 	return old
 }
-
-func (f *fgen) vaArg(e *ast.Expr) ir.Val {
-	ap := f.addr(e.L)
-	pt := types.PtrTo(types.CharT)
-	p := f.load(ap, pt)
-	slot := types.AlignUp(e.Type.Size(), 8)
-	if slot < 8 {
-		slot = 8
-	}
-	f.store(ap, f.addOff(p, slot), pt)
-	return f.load(p, e.Type)
-}

@@ -14,7 +14,7 @@ func (g *gen) global(s *ast.Sym) *ir.Global {
 	if al < 1 {
 		al = 1
 	}
-	out := &ir.Global{Name: s.Link, Size: size, Align: al, Weak: g.opt.Weak && !s.Static}
+	out := &ir.Global{Name: s.Link, Size: size, Align: al, Weak: g.opt.Weak && !s.Static, Local: s.Static}
 	if s.Init != nil {
 		out.Data = make([]byte, size)
 		g.initData(out, 0, s.Init, s.Type)
