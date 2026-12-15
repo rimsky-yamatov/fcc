@@ -74,13 +74,14 @@ func (p *parser) skipParens() {
 func (p *parser) declaratorSuffix(base *types.Type) *types.Type {
 	if p.isP("(") {
 		p.next()
-		params, names, variadic := p.paramList()
+		params, names, variadic, knr := p.paramList()
 		ret := base
 		if ret.Kind == types.Func || ret.Kind == types.Array {
 			p.fail(p.tok(), "function cannot return a function or an array")
 		}
 		ft := types.FuncOf(ret, params, variadic)
 		ft.ParamNames = names
+		ft.KnR = knr
 		return ft
 	}
 	var dims []int64
@@ -113,14 +114,32 @@ func (p *parser) declaratorSuffix(base *types.Type) *types.Type {
 }
 
 // paramList parses a function parameter list after the opening parenthesis.
-func (p *parser) paramList() ([]*types.Type, []string, bool) {
+func (p *parser) paramList() ([]*types.Type, []string, bool, bool) {
 	if p.accept(")") {
-		return nil, nil, true // unprototyped
+		return nil, nil, true, false // unprototyped
 	}
 	if p.isKw("void") && p.peek(1).Is(")") {
 		p.next()
 		p.next()
-		return nil, nil, false
+		return nil, nil, false, false
+	}
+	if t := p.tok(); t.Kind == lex.Ident && !p.isTypeStart() && (p.peek(1).Is(",") || p.peek(1).Is(")")) {
+		// K&R identifier list: the types follow the declarator
+		var params []*types.Type
+		var names []string
+		for {
+			nt := p.next()
+			if nt.Kind != lex.Ident {
+				p.fail(nt, "expected parameter name")
+			}
+			params = append(params, types.IntT)
+			names = append(names, nt.Text)
+			if !p.accept(",") {
+				break
+			}
+		}
+		p.expect(")")
+		return params, names, false, true
 	}
 	var params []*types.Type
 	var names []string
@@ -145,7 +164,7 @@ func (p *parser) paramList() ([]*types.Type, []string, bool) {
 		}
 	}
 	p.expect(")")
-	return params, names, variadic
+	return params, names, variadic, false
 }
 
 // noVLA rejects variable length array types where they are unsupported.

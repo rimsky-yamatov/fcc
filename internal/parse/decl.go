@@ -33,6 +33,9 @@ func (p *parser) externalDecl() {
 			p.noVLA(typ, at)
 			p.cur().syms[name] = &ast.Sym{Name: name, Kind: ast.SymTypedef, Type: typ}
 		case typ.Kind == types.Func:
+			if typ.KnR && p.isTypeStart() {
+				typ = p.knrParams(typ)
+			}
 			if p.isP("{") {
 				p.funcDef(name, typ, ds)
 				return
@@ -260,4 +263,47 @@ func (p *parser) packPragma() {
 	if p.tok().Is(")") {
 		p.next()
 	}
+}
+
+// knrParams reads the parameter declarations of a K&R style definition and
+// returns the equivalent prototype.
+func (p *parser) knrParams(ft *types.Type) *types.Type {
+	declared := map[string]*types.Type{}
+	for p.isTypeStart() {
+		ds := p.declSpecs()
+		for {
+			at := p.tok()
+			name, t := p.declarator(ds.typ)
+			if name == "" {
+				p.fail(at, "expected a parameter name")
+			}
+			switch t.Kind {
+			case types.Array:
+				t = types.PtrTo(t.Elem)
+			case types.Func:
+				t = types.PtrTo(t)
+			}
+			declared[name] = t
+			if !p.accept(",") {
+				break
+			}
+		}
+		p.expect(";")
+	}
+	params := make([]*types.Type, len(ft.ParamNames))
+	for i, n := range ft.ParamNames {
+		t, ok := declared[n]
+		if !ok {
+			t = types.IntT
+		}
+		if t.IsInteger() && t.Kind < types.Int {
+			t = types.IntT // default argument promotions apply to K&R parameters
+		} else if t.Kind == types.Float {
+			t = types.DoubleT
+		}
+		params[i] = t
+	}
+	nt := types.FuncOf(ft.Elem, params, false)
+	nt.ParamNames = ft.ParamNames
+	return nt
 }

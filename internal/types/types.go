@@ -45,6 +45,7 @@ type Type struct {
 	Params     []*Type
 	ParamNames []string
 	Variadic   bool
+	KnR        bool // declared with an identifier list (K&R definition)
 
 	Tag      string
 	Fields   []*Field
