@@ -21,6 +21,7 @@ func (c *cg) layoutData() {
 		}
 	}
 	bssStart := alignUp(int64(len(img.Data)), 16)
+	img.BSSStart = bssStart
 	cur := bssStart
 	for _, g := range c.mod.Globals {
 		if g.Data != nil {

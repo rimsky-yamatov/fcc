@@ -12,10 +12,14 @@ type Options struct {
 	// Freestanding omits the start-up stub; Entry names the entry symbol.
 	Freestanding bool
 	Entry        string
+	// Object produces a relocatable image: no start-up code and every
+	// reference to an undefined symbol is left to the linker.
+	Object bool
 }
 
 type cg struct {
 	obj     bool // relocatable object output
+	defined map[string]bool
 	a       asm
 	opt     Options
 	mod     *ir.Module

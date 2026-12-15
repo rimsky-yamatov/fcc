@@ -53,6 +53,10 @@ func (fc *fn) globalAddr(in *ir.Instr) {
 		a.b(0x48, 0x8B, 0x05) // mov rax, [rip+disp32] (IAT slot)
 		fc.c.img.Relocs = append(fc.c.img.Relocs, link.Reloc{Sect: link.Text, Off: int64(a.pos()), Sym: link.ImpPrefix + in.Sym, Kind: link.Rel32})
 		a.i32(0)
+	} else if fc.c.obj && !fc.c.isDefined(in.Sym) {
+		a.b(0x48, 0x8B, 0x05) // mov rax, [rip+disp32] (GOT slot)
+		fc.c.img.Relocs = append(fc.c.img.Relocs, link.Reloc{Sect: link.Text, Off: int64(a.pos()), Sym: in.Sym, Kind: link.GOTPCREL})
+		a.i32(0)
 	} else {
 		a.b(0x48, 0x8D, 0x05) // lea rax, [rip+disp32]
 		fc.c.img.Relocs = append(fc.c.img.Relocs, link.Reloc{Sect: link.Text, Off: int64(a.pos()), Sym: in.Sym, Addend: in.A.N, Kind: link.Rel32})
@@ -77,4 +81,17 @@ func (fc *fn) alloca(in *ir.Instr) {
 	a.b(0x48, 0x29, 0xC4)                         // done: sub rsp, rax
 	a.b(0x48, 0x89, 0xE0)                         // mov rax, rsp
 	fc.store(in.Dst, rax)
+}
+
+func (c *cg) isDefined(sym string) bool {
+	if c.defined == nil {
+		c.defined = map[string]bool{}
+		for _, f := range c.mod.Funcs {
+			c.defined[f.Name] = true
+		}
+		for _, g := range c.mod.Globals {
+			c.defined[g.Name] = true
+		}
+	}
+	return c.defined[sym]
 }

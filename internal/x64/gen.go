@@ -17,9 +17,21 @@ func Generate(mod *ir.Module, opt Options) (*link.Image, error) {
 			DataSyms: map[string]int64{},
 		},
 		imports: map[string]bool{},
+		obj:     opt.Object,
+	}
+	c.img.Local = map[string]bool{}
+	for _, f := range mod.Funcs {
+		if f.Local {
+			c.img.Local[f.Name] = true
+		}
+	}
+	for _, g := range mod.Globals {
+		if g.Local {
+			c.img.Local[g.Name] = true
+		}
 	}
 	c.layoutData()
-	if !opt.Freestanding {
+	if !opt.Freestanding && !opt.Object {
 		c.emitEntry()
 	}
 	for _, f := range c.emitOrder() {
@@ -28,7 +40,7 @@ func Generate(mod *ir.Module, opt Options) (*link.Image, error) {
 		}
 	}
 	c.img.Text = c.a.buf
-	if opt.Freestanding {
+	if opt.Freestanding && !opt.Object {
 		entry := opt.Entry
 		if entry == "" {
 			entry = "_start"
@@ -62,7 +74,7 @@ func (c *cg) collectImports() {
 // emitOrder returns the functions in emission order. In freestanding mode
 // the entry function comes first so that a flat binary starts with it.
 func (c *cg) emitOrder() []*ir.Func {
-	if !c.opt.Freestanding {
+	if !c.opt.Freestanding || c.opt.Object {
 		return c.mod.Funcs
 	}
 	entry := c.opt.Entry

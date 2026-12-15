@@ -60,6 +60,11 @@ type Image struct {
 	Imports []Import
 	// Entry is the offset of the entry point inside Text.
 	Entry int64
+
+	// Local lists internal-linkage symbols; BSSStart is where zero-initialised
+	// data begins inside the data section.
+	Local    map[string]bool
+	BSSStart int64
 }
 
 // DataSize is the in-memory size of the data section including BSS.
