@@ -25,6 +25,7 @@ go build -o bin/fcc ./cmd/fcc
 | `-o FILE` | 出力ファイル |
 | `-I DIR` / `-D NAME[=V]` | インクルードパス / マクロ定義 |
 | `-S` | IR をテキスト出力 |
+| `-c` | ELF オブジェクトを出力 (Linux。他の C コードとリンク可能) |
 | `--target=linux\|windows\|darwin` | ターゲット OS (既定はホスト) |
 | `--format=elf\|pe\|macho\|bin` | 出力形式 (既定はターゲットのネイティブ形式) |
 | `-ffreestanding` | ベアメタル: 起動コードも OS 層も付けない |
@@ -57,9 +58,15 @@ fcc -ffreestanding -Ttext 0x100000 --format=bin -e _start kernel.c -o kernel.bin
 
 ## 実装メモ
 
-* 呼び出し規約 (内部): 引数はすべて 8 バイトスロットでスタックに右から積む。戻り値は rax、
-  構造体は隠しポインタ。可変長引数は `va_list = char *` で素直に扱える。
-* インポート関数 (`__import_dll`) は Microsoft x64 規約で IAT 経由に呼ぶ。
+* **C ABI 互換**: すべての関数がターゲット標準の呼び出し規約に従います。
+  * Linux / macOS: System V AMD64 (整数 6 レジスタ + xmm0-7、構造体はクラス分類してレジスタ/メモリ渡し、
+    `al` に使用 xmm 数、レジスタ退避領域つきの `va_list`、浮動小数点の戻り値は xmm0、
+    16 バイト以下の構造体は rax/rdx/xmm0/xmm1 で返却)
+  * Windows: Microsoft x64 (rcx/rdx/r8/r9 と xmm0-3、シャドウ領域、1/2/4/8 バイト以外の構造体は
+    コピーへのポインタ渡し、`rsi`/`rdi` を保存)
+  * `__import_dll` の関数も同じ規約で IAT 経由に呼びます。
+* `-c` で ELF の再配置可能オブジェクトを出力でき (Linux)、gcc でコンパイルしたコードと相互にリンクして
+  呼び出せます (`tests/interop` で双方向を検証)。
 * 全仮想レジスタをスタックに置く素朴なコード生成で、最適化パスは存在しません。
 * 浮動小数点値は IR 上ではビットパターンとして 64 ビットレジスタに載り、演算の間だけ xmm0/xmm1 に移します。
 * `long` は全ターゲットで 64 ビット (LP64)。
@@ -82,10 +89,11 @@ C99 のほぼ全体に加え、次を扱えます。
 ## 制限
 
 * ターゲットは x86-64 のみ (macOS の arm64 や Linux/Windows の arm64 向けコード生成は非対応)。
-* `_Complex`、インラインアセンブラ (`asm`)、K&R 形式の関数定義は未対応
+* `_Complex` とインラインアセンブラ (`asm`) は未対応
   (アセンブラ相当は `__builtin_emit` で生バイトを埋め込めます)。
+* オブジェクト出力 (`-c`) は Linux (ELF) のみ。Windows の COFF / macOS の Mach-O オブジェクトは未対応。
+* 可変引数の `va_arg` は、System V では「整数のみ」または「double 1 個」の 16 バイト以下の構造体までです。
 * 可変長配列は最外次元のみ、typedef・構造体メンバ・仮引数には使えません。
-* インポート関数 (`__import_dll`) の `float` / `double` 引数と構造体の値渡しは未対応。
 * Windows / macOS 向け出力は CI の実機ランナーで検証する構成ですが、ローカルでは構造検証までです。
 
 ## テスト
