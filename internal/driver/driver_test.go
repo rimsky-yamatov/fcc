@@ -93,3 +93,52 @@ func TestUndefinedReference(t *testing.T) {
 		t.Fatal("expected an undefined reference error")
 	}
 }
+
+// TestCABIInterop links fcc objects with gcc-compiled code in both
+// directions and compares the output with an all-gcc build.
+func TestCABIInterop(t *testing.T) {
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+		t.Skip("needs linux/amd64")
+	}
+	gcc, err := exec.LookPath("gcc")
+	if err != nil {
+		t.Skip("gcc not available")
+	}
+	dir := t.TempDir()
+	src := filepath.Join("..", "..", "tests", "interop")
+	run := func(name string, args ...string) {
+		t.Helper()
+		if out, err := exec.Command(name, args...).CombinedOutput(); err != nil {
+			t.Fatalf("%s %v: %v\n%s", name, args, err, out)
+		}
+	}
+	output := func(exe string) []byte {
+		out, err := exec.Command(exe).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	callee, main := filepath.Join(src, "callee.c"), filepath.Join(src, "main.c")
+	run(gcc, "-no-pie", "-w", "-o", filepath.Join(dir, "ref"), main, callee)
+	want := output(filepath.Join(dir, "ref"))
+
+	// fcc callee, gcc caller
+	if err := Compile(Config{Inputs: []string{callee}, Output: filepath.Join(dir, "callee.o"), Object: true}); err != nil {
+		t.Fatal(err)
+	}
+	run(gcc, "-no-pie", "-w", "-o", filepath.Join(dir, "a"), main, filepath.Join(dir, "callee.o"))
+	if got := output(filepath.Join(dir, "a")); !bytes.Equal(got, want) {
+		t.Errorf("fcc callee: output differs\n got: %q\nwant: %q", got, want)
+	}
+
+	// gcc callee, fcc caller
+	run(gcc, "-c", "-w", "-o", filepath.Join(dir, "callee_gcc.o"), callee)
+	if err := Compile(Config{Inputs: []string{main}, Output: filepath.Join(dir, "main.o"), Object: true}); err != nil {
+		t.Fatal(err)
+	}
+	run(gcc, "-no-pie", "-w", "-o", filepath.Join(dir, "b"), filepath.Join(dir, "main.o"), filepath.Join(dir, "callee_gcc.o"))
+	if got := output(filepath.Join(dir, "b")); !bytes.Equal(got, want) {
+		t.Errorf("fcc caller: output differs\n got: %q\nwant: %q", got, want)
+	}
+}
