@@ -53,6 +53,9 @@ type fn struct {
 func newFn(c *cg, f *ir.Func) *fn {
 	fc := &fn{c: c, f: f, labels: map[int]int{}}
 	var cur int64
+	if c.opt.OS == "windows" {
+		cur = 16 // rsi and rdi are callee-saved in the Microsoft x64 convention
+	}
 	for _, s := range f.Slots {
 		cur = alignUp(cur+s.Size, s.Align)
 		fc.slotOff = append(fc.slotOff, cur)
@@ -108,9 +111,17 @@ func (fc *fn) prologue() {
 		a.i32(int32(-off))
 	}
 	a.subRspImm(int32(fc.frame))
+	if fc.win() {
+		a.movMemReg(-8, rsi)
+		a.movMemReg(-16, rdi)
+	}
 	fc.homeParams()
 }
 
 func (fc *fn) epilogue() {
+	if fc.win() {
+		fc.c.a.movRegMem(rsi, -8)
+		fc.c.a.movRegMem(rdi, -16)
+	}
 	fc.c.a.b(0xC9, 0xC3) // leave; ret
 }
